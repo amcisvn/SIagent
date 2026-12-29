@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.17",
-  "released_at": "2026-12-29T14:46:19Z",
-  "notes": "Optional on-demand Linux X11 App Display mode (Xvfb + Openbox + xdotool + ffmpeg MJPEG WebSocket stream, OFF by default, auto-downloads root/non-root when user switches mode, returns 100% RAM on disable) + optional on-demand Ubuntu Desktop font pack installer",
+  "version": "2026.12.29.18",
+  "released_at": "2026-12-29T14:53:21Z",
+  "notes": "Android Small & Large mobile fingerprints (Galaxy S24, Pixel 8, Redmi Note 13, S24 Ultra, Z Fold6, Tab S9), multi-window mobile tabs with lock-resize checkbox, Multi-Tab Grid View + auto-tile, and fixed non-root userspace Xvfb for optional on-demand Linux X11 mode + optional Ubuntu font pack",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "4bf47495fb8acd8b45096c2c4b48c68e2caac30373c9471d8d5c75c07a453b82",
-      "size": 27525304,
+      "sha256": "b25fa1e1e9e09b453c3f6c75aa0503bbc27204da266bb29d8230d3cb234992ca",
+      "size": 27574456,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "7dac6f28c06ccb8f1f4661632ac58d7daa6e3ea17b65f2fb313261214cab60a7",
-      "size": 25423872,
+      "sha256": "b609a1ce2f1f81fb08a31c816c023214265037bf6e923acbdb254d1e590640d1",
+      "size": 25469952,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
