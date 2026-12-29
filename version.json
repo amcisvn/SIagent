@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.29",
-  "released_at": "2026-12-29T18:00:54Z",
-  "notes": "Fix MCP take EOF on primary & tailscale_mesh (Connection: close + clean failover session + EOF auto-retry) and auto-start userspace tsnet on outbound-only host Tailscale VMs (Muse) so VM gets its own reachable 100.x.x.x IP for direct /desktop",
+  "version": "2026.12.29.30",
+  "released_at": "2026-12-29T18:49:55Z",
+  "notes": "Fix Pixelscan Timezone spoofed (locale.timezone schema + dedupe TZ env + HTTPS-first IPv6/IPv4 egress geo-TZ + background self-heal + per-tab exit-IP TZ) and Masking detected (remove 16-font Linux allowlist cap + auto-provision compact 18-font Ubuntu Desktop pack + add input pointer/hover & memory.total_bytes)",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "04a66bd594a5c811ffb532e0e4f5d086c9aa4e7815c40ede4d2154993d72641b",
-      "size": 27652280,
+      "sha256": "db5a91c70312286700580852ee16d98d3ce357873291e9fbddd885a37717bdaa",
+      "size": 27664568,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "8ca28bb19b28f48178df7d886304a74605c3f18c286f4fa223918502d6f0eae4",
-      "size": 25523200,
+      "sha256": "7bf4a1ec471e13a66e4bbfe8e86a2e850284694a06d1dac43711ed3c4604b09a",
+      "size": 25533440,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
