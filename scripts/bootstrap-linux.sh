@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Apostate Linux Cloud Edition (All-in-One Universal Installer + Self-Healing Watchdog)
+# ==============================================================================
+# Works out-of-the-box on BOTH:
+#   - Fresh / bare Linux x86_64 hosts (no Chrome, no Xvfb, no zstd, no Node, no Python, no root)
+#   - Legacy Muse AI / Codex / CloudRun / Colab / Kaggle hosts (auto-closes overlapping
+#     Chrome, Opera, Xvfb, x11vnc, websockify, xfce4, aaio_socks5_daemon.cjs,
+#     codex_socks_tunnel.py, http_worker.py, muse_agent.py, desktop_bridge.py)
+#
+# One-line install / takeover:
+#   curl -fsSL "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/bootstrap-linux-cloud.sh" | bash
+# Force update existing install:
+#   curl -fsSL "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/bootstrap-linux-cloud.sh" | APOSTATE_FORCE_UPDATE=1 bash
+# Subcommands (when saved locally or via `bash -s -- <flag>`):
+#   --update | --status | --verify | --stop | --foreground
+# ==============================================================================
+set -euo pipefail
+
+DEFAULT_HF_BASE="https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate"
+BUNDLE_URL="${APOSTATE_BUNDLE_URL:-}"
+INSTALL_DIR="${APOSTATE_INSTALL_DIR:-}"
+FORCE_UPDATE="${APOSTATE_FORCE_UPDATE:-0}"
+WATCHDOG="${APOSTATE_WATCHDOG:-1}"
+FOREGROUND="${APOSTATE_FOREGROUND:-0}"
+WAIT_READY_SEC="${APOSTATE_WAIT_READY_SEC:-25}"
+LOG_FILE="${APOSTATE_LOG_FILE:-/tmp/apostate-agent.log}"
+WD_PID_FILE="/tmp/apostate-watchdog.pid"
+WATCHDOG_SCRIPT="/tmp/apostate-watchdog-runner.sh"
+ACTION="run"
+
+for arg in "$@"; do
+  case "$arg" in
+    --update|-u) FORCE_UPDATE="1" ;;
+    --foreground|-f) FOREGROUND="1" ;;
+    --no-watchdog) WATCHDOG="0" ;;
+    --status|--verify) ACTION="verify" ;;
+    --stop) ACTION="stop" ;;
+    --help|-h)
+      echo "Usage: bootstrap-linux-cloud.sh [--update] [--foreground] [--no-watchdog] [--status|--verify] [--stop]"
+      exit 0
+      ;;
+  esac
+done
+
+# --- Helper: HTTP download with curl -> wget -> python3 fallback (works on bare containers) ---
+http_get_file() {
+  local url="$1" out="$2"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 --connect-timeout 15 "$url" -o "$out"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$out" "$url"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c "import urllib.request,sys; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$url" "$out"
+  else
+    echo "[apostate-bootstrap] ERROR: neither curl, wget, nor python3 found to download $url" >&2
+    return 1
+  fi
+}
+
+http_get_str() {
+  local url="$1"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 4 "$url" 2>/dev/null || return 1
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO- --timeout=4 "$url" 2>/dev/null || return 1
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c "import urllib.request,sys; print(urllib.request.urlopen(sys.argv[1], timeout=4).read().decode('utf-8','ignore'))" "$url" 2>/dev/null || return 1
+  else
+    return 1
+  fi
+}
+
+detect_live_port() {
+  local p
+  for p in "${PORT:-}" 18990 8080; do
+    [ -n "$p" ] || continue
+    if http_get_str "http://127.0.0.1:${p}/api/health" | grep -q '"apostate-linux-agent"'; then
+      echo "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+
+stop_all() {
+  if [ -f "$WD_PID_FILE" ]; then
+    local old_wd
+    old_wd="$(cat "$WD_PID_FILE" 2>/dev/null || true)"
+    if [ -n "$old_wd" ] && [ "$old_wd" != "$$" ]; then
+      kill "$old_wd" 2>/dev/null || true
+    fi
+    rm -f "$WD_PID_FILE"
+  fi
+  pkill -x apostate 2>/dev/null || true
+  pkill -x apostate-browse 2>/dev/null || true
+  echo "[apostate-bootstrap] Stopped watchdog, apostate, and apostate-browser."
+}
+
+verify_live() {
+  local p=""
+  p="$(detect_live_port || true)"
+  if [ -z "$p" ]; then
+    echo "[apostate-verify] FAIL: Apostate HTTP API not responding on :18990 or :8080 (check $LOG_FILE)"
+    tail -n 20 "$LOG_FILE" 2>/dev/null || true
+    return 1
+  fi
+  local h ah frame_sz="0" frame_magic="" inp="" wd_pid=""
+  h="$(http_get_str "http://127.0.0.1:${p}/api/health" || true)"
+  ah="$(http_get_str "http://127.0.0.1:${p}/aaio/v1/health" || true)"
+  if http_get_file "http://127.0.0.1:${p}/frame.jpg" "/tmp/apostate_verify_frame.jpg" 2>/dev/null; then
+    frame_sz="$(wc -c < /tmp/apostate_verify_frame.jpg | tr -d ' ')"
+    frame_magic="$(od -An -tx1 -N3 /tmp/apostate_verify_frame.jpg 2>/dev/null | tr -d ' \n' || true)"
+    rm -f /tmp/apostate_verify_frame.jpg
+  fi
+  if command -v curl >/dev/null 2>&1; then
+    inp="$(curl -fsS --max-time 5 -X POST "http://127.0.0.1:${p}/input" -H "Content-Type: application/json" -d '{"action":"mouse_move","x":200,"y":200}' 2>/dev/null || true)"
+  fi
+  wd_pid="$(cat "$WD_PID_FILE" 2>/dev/null || echo none)"
+  echo "[apostate-verify] PORT=$p WD_PID=$wd_pid"
+  echo "[apostate-verify] HEALTH=$h"
+  echo "[apostate-verify] CAPS_0177_0178=$(echo "$ah" | grep -q '0177-linux-posix-control-plane-lowram' && echo "$ah" | grep -q '0178-linux-compositor-screenshot-vnc-cursor' && echo PASS || echo FAIL)"
+  echo "[apostate-verify] FRAME_JPG=${frame_sz}B magic=${frame_magic}"
+  echo "[apostate-verify] INPUT=${inp:-skipped}"
+  if echo "$h" | grep -q '"browser_healthy":true' && [ "${frame_magic}" = "ffd8ff" ]; then
+    echo "[apostate-verify] STATUS=READY"
+    return 0
+  fi
+  echo "[apostate-verify] STATUS=STARTING_OR_DEGRADED"
+  return 1
+}
+
+if [ "$ACTION" = "stop" ]; then
+  stop_all
+  exit 0
+fi
+
+if [ "$ACTION" = "verify" ]; then
+  verify_live
+  exit $?
+fi
+
+# --- 1. Architecture check ---
+ARCH="$(uname -m 2>/dev/null || echo x86_64)"
+if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
+  echo "[apostate-bootstrap] ERROR: unsupported arch '$ARCH' (x86_64 required)" >&2
+  exit 1
+fi
+
+# --- 2. Auto-select bundle format (.tar.zst if zstd present, else universal .tar.gz for gVisor/minimal) ---
+if [ -z "$BUNDLE_URL" ]; then
+  if command -v zstd >/dev/null 2>&1; then
+    BUNDLE_URL="${DEFAULT_HF_BASE}/apostate-linux-agent-x64.tar.zst"
+  else
+    BUNDLE_URL="${DEFAULT_HF_BASE}/apostate-linux-agent-x64.tar.gz"
+  fi
+fi
+
+# --- 3. Auto-select persistent install directory across Codex, Muse, Kaggle, Colab, CloudRun, VPS ---
+if [ -z "$INSTALL_DIR" ]; then
+  if [ -d "/home/hatch/workspace" ] && [ -w "/home/hatch/workspace" ]; then
+    INSTALL_DIR="/home/hatch/workspace/apostate-linux-agent-x64"
+  elif [ -d "/workspace" ] && [ -w "/workspace" ]; then
+    INSTALL_DIR="/workspace/apostate-linux-agent-x64"
+  elif [ -d "/kaggle/working" ] && [ -w "/kaggle/working" ]; then
+    INSTALL_DIR="/kaggle/working/apostate-linux-agent-x64"
+  elif [ -d "/content" ] && [ -w "/content" ]; then
+    INSTALL_DIR="/content/apostate-linux-agent-x64"
+  elif [ -n "${HOME:-}" ] && [ -w "${HOME:-}" ]; then
+    INSTALL_DIR="${HOME}/apostate-linux-agent-x64"
+  else
+    INSTALL_DIR="/tmp/apostate-linux-agent-x64"
+  fi
+fi
+
+mkdir -p "$(dirname "$INSTALL_DIR")"
+
+# --- 4. Download & extract bundle (supports custom INSTALL_DIR basename + force update) ---
+if [ "$FORCE_UPDATE" = "1" ] && [ -d "$INSTALL_DIR" ]; then
+  rm -rf "$INSTALL_DIR"
+fi
+
+if [ ! -x "$INSTALL_DIR/apostate" ] && [ -n "$BUNDLE_URL" ]; then
+  case "$BUNDLE_URL" in
+    *.tar.gz|*.tgz)
+      TMP_ARC="/tmp/apostate-linux-agent-x64.$$.tar.gz"
+      ;;
+    *)
+      if ! command -v zstd >/dev/null 2>&1 && [ "${BUNDLE_URL%.tar.zst}" != "$BUNDLE_URL" ]; then
+        BUNDLE_URL="${BUNDLE_URL%.tar.zst}.tar.gz"
+        TMP_ARC="/tmp/apostate-linux-agent-x64.$$.tar.gz"
+      else
+        TMP_ARC="/tmp/apostate-linux-agent-x64.$$.tar.zst"
+      fi
+      ;;
+  esac
+  STAGE_DIR="/tmp/apostate-stage.$$"
+  rm -rf "$STAGE_DIR"
+  mkdir -p "$STAGE_DIR"
+  echo "[apostate-bootstrap] Downloading $BUNDLE_URL ..."
+  http_get_file "$BUNDLE_URL" "$TMP_ARC"
+  case "$TMP_ARC" in
+    *.tar.gz|*.tgz)
+      tar -xzf "$TMP_ARC" -C "$STAGE_DIR"
+      ;;
+    *)
+      if command -v zstd >/dev/null 2>&1; then
+        tar --use-compress-program=zstd -xf "$TMP_ARC" -C "$STAGE_DIR"
+      else
+        tar -xf "$TMP_ARC" -C "$STAGE_DIR"
+      fi
+      ;;
+  esac
+  rm -f "$TMP_ARC"
+  if [ -d "$STAGE_DIR/apostate-linux-agent-x64" ]; then
+    rm -rf "$INSTALL_DIR"
+    mv "$STAGE_DIR/apostate-linux-agent-x64" "$INSTALL_DIR"
+  else
+    rm -rf "$INSTALL_DIR"
+    mv "$STAGE_DIR" "$INSTALL_DIR"
+  fi
+  rm -rf "$STAGE_DIR"
+  chmod +x "$INSTALL_DIR/apostate" "$INSTALL_DIR/apostate-browser" 2>/dev/null || true
+fi
+
+if [ ! -x "$INSTALL_DIR/apostate" ]; then
+  echo "[apostate-bootstrap] ERROR: $INSTALL_DIR/apostate not found after extract." >&2
+  exit 1
+fi
+
+# --- 5. Runtime environment configuration (Same-Hardware-Class + Auto-Reclaim + Auto-Port) ---
+# Leave PORT untouched if unset (or let binary auto-switch to :18990 if CloudRun :3000/:8080 or Colab :8080 is protected).
+if [ -n "${PORT:-}" ]; then
+  export PORT
+fi
+export APOSTATE_RECLAIM_LEGACY="${APOSTATE_RECLAIM_LEGACY:-1}"
+export APOSTATE_TS_MODE="${APOSTATE_TS_MODE:-auto}"
+if [ -z "${AAIO_ZERO_GPU_MODE:-}" ]; then
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+    export AAIO_ZERO_GPU_MODE="0"
+  else
+    export AAIO_ZERO_GPU_MODE="1"
+  fi
+fi
+export APOSTATE_BROWSER_BIN="${APOSTATE_BROWSER_BIN:-$INSTALL_DIR/apostate-browser}"
+
+echo "[apostate-bootstrap] Launching $INSTALL_DIR/apostate (PORT=${PORT:-auto}, RECLAIM=$APOSTATE_RECLAIM_LEGACY, TS_MODE=$APOSTATE_TS_MODE, ZERO_GPU=$AAIO_ZERO_GPU_MODE)"
+
+# --- 6. Launch with 2-tier self-healing watchdog ---
+if [ "$WATCHDOG" = "0" ]; then
+  exec "$INSTALL_DIR/apostate"
+fi
+
+# Stop any previous bootstrap watchdog loop before launching the new one
+if [ -f "$WD_PID_FILE" ]; then
+  OLD_WD="$(cat "$WD_PID_FILE" 2>/dev/null || true)"
+  if [ -n "$OLD_WD" ] && [ "$OLD_WD" != "$$" ]; then
+    kill "$OLD_WD" 2>/dev/null || true
+  fi
+fi
+
+cat > "$WATCHDOG_SCRIPT" <<EOF
+#!/usr/bin/env bash
+set -u
+export APOSTATE_RECLAIM_LEGACY="${APOSTATE_RECLAIM_LEGACY}"
+export APOSTATE_TS_MODE="${APOSTATE_TS_MODE}"
+export AAIO_ZERO_GPU_MODE="${AAIO_ZERO_GPU_MODE}"
+export APOSTATE_BROWSER_BIN="${APOSTATE_BROWSER_BIN}"
+${PORT:+export PORT="${PORT}"}
+${APOSTATE_PROFILE_DIR:+export APOSTATE_PROFILE_DIR="${APOSTATE_PROFILE_DIR}"}
+${MOTION_AGENT_ID:+export MOTION_AGENT_ID="${MOTION_AGENT_ID}"}
+${MOTION_MCP_URL:+export MOTION_MCP_URL="${MOTION_MCP_URL}"}
+${MOTION_API_KEY:+export MOTION_API_KEY="${MOTION_API_KEY}"}
+${APOSTATE_TS_AUTHKEY:+export APOSTATE_TS_AUTHKEY="${APOSTATE_TS_AUTHKEY}"}
+echo "\$\$" > "${WD_PID_FILE}"
+backoff=2
+while true; do
+  echo "[\$(date -u +%FT%TZ 2>/dev/null || echo now)] [apostate-watchdog] starting ${INSTALL_DIR}/apostate ..."
+  t0=\$(date +%s)
+  "${INSTALL_DIR}/apostate"
+  rc=\$?
+  t1=\$(date +%s)
+  ran=\$((t1 - t0))
+  [ "\$ran" -ge 30 ] && backoff=2
+  echo "[\$(date -u +%FT%TZ 2>/dev/null || echo now)] [apostate-watchdog] exited rc=\$rc uptime=\${ran}s; restarting in \${backoff}s ..."
+  sleep "\$backoff"
+  [ "\$backoff" -lt 15 ] && backoff=\$((backoff + 2))
+done
+EOF
+chmod +x "$WATCHDOG_SCRIPT"
+
+if [ "$FOREGROUND" = "1" ]; then
+  exec bash "$WATCHDOG_SCRIPT"
+fi
+
+if command -v setsid >/dev/null 2>&1; then
+  setsid bash "$WATCHDOG_SCRIPT" >> "$LOG_FILE" 2>&1 </dev/null &
+else
+  nohup bash "$WATCHDOG_SCRIPT" >> "$LOG_FILE" 2>&1 </dev/null &
+fi
+echo "[apostate-bootstrap] Detached self-healing watchdog started (log: $LOG_FILE)"
+
+# --- 7. Built-in post-launch readiness verification (so any AI agent gets immediate PASS/FAIL telemetry) ---
+if [ "$WAIT_READY_SEC" -gt 0 ] 2>/dev/null; then
+  READY_PORT=""
+  i=0
+  while [ "$i" -lt "$WAIT_READY_SEC" ]; do
+    READY_PORT="$(detect_live_port || true)"
+    if [ -n "$READY_PORT" ]; then
+      if http_get_str "http://127.0.0.1:${READY_PORT}/api/health" | grep -q '"browser_healthy":true'; then
+        break
+      fi
+    fi
+    sleep 1
+    i="$((i + 1))"
+  done
+  verify_live || true
+fi

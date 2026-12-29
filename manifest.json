@@ -1,0 +1,57 @@
+{
+  "name": "SIagent",
+  "product": "Apostate AI Browser & Agent",
+  "version": "v2026.12.29.3",
+  "chromium_version": "155.0.8059.31",
+  "repository": "https://github.com/amcisvn/SIagent",
+  "hf_base_url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate",
+  "artifacts": {
+    "linux_x64_zst": {
+      "filename": "apostate-linux-agent-x64.tar.zst",
+      "url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-linux-agent-x64.tar.zst",
+      "bytes": 190851553,
+      "sha256": "100f77eb0418e7ecd8803924160c987e4ec71a8bd31938752e5754bb934ab856",
+      "when": "Linux x86_64 with zstd installed"
+    },
+    "linux_x64_gz": {
+      "filename": "apostate-linux-agent-x64.tar.gz",
+      "url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-linux-agent-x64.tar.gz",
+      "bytes": 197139853,
+      "sha256": "ff9224919a1741417fe7ca08b1c665354a3acd423b630db06e7c0e697c1183a2",
+      "when": "Linux x86_64 minimal / gVisor without zstd"
+    },
+    "windows_x64_zip": {
+      "filename": "apostate-windows-agent-x64.zip",
+      "url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-windows-agent-x64.zip",
+      "bytes": 221571585,
+      "sha256": "fb41ce28a665d6ca74e2bc539d9f00f35068c1af1ec96cf928c622c44a49fce2",
+      "when": "Windows x64 (contains apostate.exe + lean Chromium 155 with AAIO 0178)"
+    }
+  },
+  "entrypoints": {
+    "linux": "scripts/deploy.sh",
+    "linux_bootstrap": "scripts/bootstrap-linux.sh",
+    "windows_ps1": "scripts/deploy.ps1",
+    "windows_cmd": "scripts/deploy.cmd",
+    "verify": "scripts/verify.py"
+  },
+  "ports": {
+    "linux_default_http": [8080, 18990],
+    "linux_vnc_rfb": 5901,
+    "linux_novnc": 6080,
+    "linux_socks5": 1085,
+    "windows_default_http": 18980,
+    "windows_vnc_rfb": 15901,
+    "windows_novnc": 16080,
+    "windows_socks5": 11085
+  },
+  "capabilities": {
+    "linux": [
+      "0177-linux-posix-control-plane-lowram",
+      "0178-linux-compositor-screenshot-vnc-cursor"
+    ],
+    "windows": [
+      "0178-compositor-screenshot-vnc-cursor"
+    ]
+  }
+}

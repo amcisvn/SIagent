@@ -1,0 +1,15 @@
+# Local runtime data & downloaded binaries (never commit large archives)
+*.tar.zst
+*.tar.gz
+*.zip
+*.exe
+*.log
+*.pid
+.env
+.motion-agent/
+apostate-linux-agent-x64/
+apostate-windows-agent-x64/
+profiles/
+tmp/
+__pycache__/
+*.pyc
