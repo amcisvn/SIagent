@@ -91,11 +91,12 @@ function Stop-ApostateAll {
 }
 
 function Invoke-VerifyLive {
+    $script:LastVerifyOk = $false
     $p = Detect-LivePort
     if (-not $p) {
         Write-Output "[siagent-verify] FAIL: Apostate HTTP API not responding on :$HttpPort (check $LogFile)"
         if (Test-Path $LogFile) { Get-Content $LogFile -Tail 20 }
-        return $false
+        return
     }
     $h  = Get-HttpJson "http://127.0.0.1:$p/api/health" 4
     $ah = Get-HttpJson "http://127.0.0.1:$p/aaio/v1/health" 4
@@ -135,10 +136,11 @@ function Invoke-VerifyLive {
     if ($h -and ($h -match '"browser_healthy":true') -and ($frameMagic -eq 'ffd8ff')) {
         Write-Output "[siagent-verify] STATUS=READY"
         Write-Output "[siagent-verify] DESKTOP=http://127.0.0.1:$p/desktop"
-        return $true
+        $script:LastVerifyOk = $true
+        return
     }
     Write-Output "[siagent-verify] STATUS=STARTING_OR_DEGRADED"
-    return $false
+    $script:LastVerifyOk = $false
 }
 
 function Detect-ZeroGpuDefault {
@@ -174,7 +176,8 @@ if ($Stop.IsPresent) {
 }
 
 if ($Verify.IsPresent) {
-    if (Invoke-VerifyLive) { exit 0 } else { exit 1 }
+    Invoke-VerifyLive
+    if ($script:LastVerifyOk) { exit 0 } else { exit 1 }
 }
 
 # --- 1. Download & Extract Windows Bundle ---
@@ -302,5 +305,5 @@ if ($WaitReadySec -gt 0) {
         }
         Start-Sleep -Seconds 1
     }
-    Invoke-VerifyLive | Out-Null
+    Invoke-VerifyLive
 }
