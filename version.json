@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.9",
-  "released_at": "2026-12-29T12:58:24Z",
+  "version": "2026.12.29.10",
+  "released_at": "2026-12-29T13:06:47Z",
   "notes": "5x faster zero-decode JPEG /frame.jpg, smooth hover/cursor/drag/scroll, right-click menu, reliable tab close (x), fixed stuck window titlebar drag + 5-edge window resize handles, fixed MCP proxy sync",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "d12fedc7af91dc86a59f06a6eabbceba9bf79ac4d4e7bdb59bd1bc6376340f57",
-      "size": 27037880,
+      "sha256": "fc36e2b47ee7db4e382dbeec7be63c9c062363972406499cc192a1428465d527",
+      "size": 27041976,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,7 +15,7 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "9f7fc4452eea5ed80b880c1eab61006375ba2903c756e96e2e70cd94363c701d",
+      "sha256": "2e1d398a9c591c0431d9800ea51b13cf2c63c166256dff0f0cfaadc95e58333c",
       "size": 24993280,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
