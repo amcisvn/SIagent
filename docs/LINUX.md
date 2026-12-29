@@ -4,20 +4,22 @@ Tài liệu chi tiết cho tất cả máy Linux x86_64: **Codex**, **Muse AI VM
 
 ---
 
-## 1. Lệnh Triển Khai (Hỗ Trợ Dự Phòng `lab.mc.is` Khi Bị Chặn HuggingFace)
+## 1. Yêu Cầu Quyền `root` & Lệnh Triển Khai (Có Dự Phòng `lab.mc.is`)
+
+> **Bắt buộc chạy bằng quyền `root` (`uid=0`) hoặc `root` trong container** (`docker exec -u 0`, Colab/Kaggle/CloudRun `root`, hoặc `sudo -E` trên Muse/Codex/VPS). Chạy bằng `root` đảm bảo binary đọc đủ `/proc/<pid>/fd` để dọn sạch toàn bộ stack cũ, truy cập socket Tailscale `/var/run/tailscale/tailscaled.sock` và quản lý cổng/watchdog không lỗi phân quyền. `deploy.sh` và `bootstrap-linux.sh` tự gọi `sudo -n -E` nâng quyền nếu khả dụng.
 
 ### Mặc định (tự thử HuggingFace -> tự fallback sang `https://lab.mc.is/assets` -> `https://mc.is/assets`)
 ```bash
-git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && bash /tmp/SIagent/scripts/deploy.sh
+git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && ([ "$(id -u)" -eq 0 ] && bash /tmp/SIagent/scripts/deploy.sh || sudo -E bash /tmp/SIagent/scripts/deploy.sh)
 ```
 
 ### Luồng dự phòng trực tiếp qua `lab.mc.is` (dành cho Codex hoặc mạng chặn `huggingface.co`)
 ```bash
 # Nếu có git:
-git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh
+git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && ([ "$(id -u)" -eq 0 ] && APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh || sudo -E APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh)
 
 # Hoặc 1 dòng trực tiếp từ lab.mc.is (không cần git, không cần huggingface.co, không cần github.com):
-curl -fsSL "https://lab.mc.is/assets/bootstrap-linux-cloud.sh" | APOSTATE_MIRROR=lab bash
+curl -fsSL "https://lab.mc.is/assets/bootstrap-linux-cloud.sh" | ([ "$(id -u)" -eq 0 ] && APOSTATE_MIRROR=lab bash || sudo -E APOSTATE_MIRROR=lab bash)
 ```
 
 ### Đường dẫn tải dự phòng trực tiếp trên `lab.mc.is`
@@ -51,9 +53,9 @@ Trên Muse VM, khi máy bị replace:
 1. **Tắt toàn bộ hook/cron cũ của stack trước đây:**
    - Tắt các hook watchdog cũ của Chrome CDP, Xvnc/noVNC, `muse_agent.py`, `desktop_bridge.py`.
    - Tắt cron dọn cache Chrome cũ (`chrome-cache-daily`) vì Chrome cũ không còn chạy và module `websocket` bị mất sau VM replace.
-2. **Thêm 1 hook giám sát bền vững duy nhất** (do runtime Muse quản lý hoặc crontab `--install-cron`) chạy định kỳ 1–2 phút:
+2. **Thêm 1 hook giám sát bền vững duy nhất** (chạy bằng quyền `root` / `sudo -E`, do runtime Muse quản lý hoặc crontab root `--install-cron`) chạy định kỳ 1–2 phút:
    ```bash
-   bash /home/hatch/workspace/.apostate-runtime/bootstrap-linux.sh --ensure
+   sudo -E bash /home/hatch/workspace/.apostate-runtime/bootstrap-linux.sh --ensure
    ```
    - Nếu Apostate đang khỏe (`browser_healthy:true`): thoát ngay mã `0` trong <0,5 giây.
    - Nếu vừa bị VM replace: tự dựng lại ngay từ binary có sẵn trong workspace (không tải lại mạng) và lên `STATUS=READY` trong ~3–10 giây.
@@ -73,6 +75,8 @@ Binary `apostate` tích hợp sẵn `reclaimLegacyLinuxServices()` bằng Go thu
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `APOSTATE_MIRROR` | `auto` | `auto` (HF -> `lab.mc.is` -> `mc.is`), `lab` (đi thẳng `lab.mc.is` cho Codex/chặn HF) |
+| `APOSTATE_REQUIRE_ROOT` | `0` | Tự nâng quyền `sudo -n -E` khi có; đặt `1` để bắt buộc `uid=0` và dừng lỗi nếu không có quyền `root` |
+| `APOSTATE_NO_SUDO` | `0` | `1` = tắt tự động nâng quyền `sudo -n -E` |
 | `APOSTATE_FORCE_UPDATE` | `0` | `1` = xóa bản cũ và tải lại gói mới nhất |
 | `APOSTATE_RECLAIM_LEGACY` | `1` | `1` = tự dọn dịch vụ cũ; `0` = tắt |
 | `PORT` | Tự động (`8080`/`18990`) | Chỉ định cổng HTTP |

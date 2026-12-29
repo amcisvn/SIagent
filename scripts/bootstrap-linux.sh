@@ -40,7 +40,24 @@ WATCHDOG="${APOSTATE_WATCHDOG:-1}"
 FOREGROUND="${APOSTATE_FOREGROUND:-0}"
 INSTALL_CRON="${APOSTATE_INSTALL_CRON:-0}"
 WAIT_READY_SEC="${APOSTATE_WAIT_READY_SEC:-25}"
+REQUIRE_ROOT="${APOSTATE_REQUIRE_ROOT:-0}"
+NO_SUDO="${APOSTATE_NO_SUDO:-0}"
 ACTION="run"
+
+# --- Auto-elevate to root (UID 0 / container root) when passwordless sudo is available ---
+if [ "$(id -u)" -ne 0 ] && [ "$NO_SUDO" != "1" ]; then
+  if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    if [ -f "${BASH_SOURCE[0]:-}" ] && [ -r "${BASH_SOURCE[0]:-}" ]; then
+      echo "[apostate-bootstrap] Elevating to root (uid=0) via sudo -n -E ..."
+      exec sudo -E bash "${BASH_SOURCE[0]}" "$@"
+    fi
+  elif [ "$REQUIRE_ROOT" = "1" ]; then
+    echo "[apostate-bootstrap] ERROR: root privileges (uid=0 or container root) required. Re-run with sudo -E." >&2
+    exit 1
+  else
+    echo "[apostate-bootstrap] WARN: running as non-root uid=$(id -u); recommend running as root / container root (sudo -E) for full legacy reclaim & tailscaled socket access." >&2
+  fi
+fi
 
 for arg in "$@"; do
   case "$arg" in

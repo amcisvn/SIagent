@@ -11,25 +11,35 @@ Bất kỳ AI Agent nào (Codex, Muse AI, Claude, Antigravity, Gemini CLI) hoặ
 
 ---
 
+## 0. Yêu Cầu Bắt Buộc Về Quyền Thực Thi (Linux: Chạy Với `root` / Container `root`)
+
+- **Trên Linux, mọi AI Agent BẮT BUỘC chạy Apostate bằng quyền `root` (`uid=0`) hoặc `root` trong container** (Colab, Kaggle, CloudRun, Docker, Codex, Muse VM, VPS):
+  - Nếu đã là `root` (`id -u` = `0`): chạy lệnh trực tiếp.
+  - Nếu đang ở user thường (vd `hatch`, `ubuntu`): dùng **`sudo -E`** (hoặc `su -c` / `docker exec -u 0`).
+  - Lý do: quyền `root` cho phép `reclaimLegacyLinuxServices()` đọc đủ `/proc/<pid>/fd` để dọn sạch dịch vụ cũ chạy dưới `root`, truy cập `/var/run/tailscale/tailscaled.sock` (khắc phục lỗi `tailscale_online=false` / IP rỗng), và gắn cổng hệ thống ổn định.
+  - `deploy.sh` và `bootstrap-linux.sh` cũng tích hợp sẵn **tự động nâng quyền `sudo -n -E`** nếu máy có passwordless sudo.
+
+---
+
 ## 1. Triển Khai Nhanh Trên Linux (Codex, Muse VM, CloudRun, Colab, Kaggle, VPS)
 
-### Cách 1 — Clone kho Git `SIagent` và chạy (tự fallback `huggingface.co` -> `lab.mc.is`)
+### Cách 1 — Clone kho Git `SIagent` và chạy với quyền `root` (tự fallback `huggingface.co` -> `lab.mc.is`)
 ```bash
-git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && bash /tmp/SIagent/scripts/deploy.sh
+git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && ([ "$(id -u)" -eq 0 ] && bash /tmp/SIagent/scripts/deploy.sh || sudo -E bash /tmp/SIagent/scripts/deploy.sh)
 ```
 
-### Cách 2 — Máy bị chặn HuggingFace (Codex): ép tải thẳng qua `lab.mc.is`
+### Cách 2 — Máy bị chặn HuggingFace (Codex): ép tải thẳng qua `lab.mc.is` với quyền `root`
 ```bash
-git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh
+git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && ([ "$(id -u)" -eq 0 ] && APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh || sudo -E APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh)
 ```
 Hoặc chạy 1 dòng trực tiếp từ `lab.mc.is` (không cần `git`, không cần `huggingface.co`, không cần `github.com`):
 ```bash
-curl -fsSL "https://lab.mc.is/assets/bootstrap-linux-cloud.sh" | APOSTATE_MIRROR=lab bash
+curl -fsSL "https://lab.mc.is/assets/bootstrap-linux-cloud.sh" | ([ "$(id -u)" -eq 0 ] && APOSTATE_MIRROR=lab bash || sudo -E APOSTATE_MIRROR=lab bash)
 ```
 
-### Cách 3 — Chạy 1 dòng từ GitHub raw (không cần `git`)
+### Cách 3 — Chạy 1 dòng từ GitHub raw với quyền `root` (không cần `git`)
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/amcisvn/SIagent/main/scripts/bootstrap-linux.sh" | bash
+curl -fsSL "https://raw.githubusercontent.com/amcisvn/SIagent/main/scripts/bootstrap-linux.sh" | ([ "$(id -u)" -eq 0 ] && bash || sudo -E bash)
 ```
 
 ### Lệnh quản trị Linux & Khôi phục sau VM replace (Muse)
