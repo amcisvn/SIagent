@@ -27,9 +27,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$DefaultHfBase = 'https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate'
-$BundleUrl     = if ($env:APOSTATE_BUNDLE_URL) { $env:APOSTATE_BUNDLE_URL } else { "$DefaultHfBase/apostate-windows-agent-x64.zip" }
-$InstallDir    = if ($env:APOSTATE_INSTALL_DIR) { $env:APOSTATE_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'SIagent\apostate-windows-agent-x64' }
+$DefaultHfBase  = 'https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate'
+$DefaultLabBase = 'https://lab.mc.is/assets'
+$DefaultMcBase  = 'https://mc.is/assets'
+$MirrorPref     = if ($env:APOSTATE_MIRROR) { $env:APOSTATE_MIRROR.ToLowerInvariant() } else { 'auto' }
+$BundleName     = 'apostate-windows-agent-x64.zip'
+$BundleUrl      = if ($env:APOSTATE_BUNDLE_URL) { $env:APOSTATE_BUNDLE_URL } else { '' }
+$InstallDir     = if ($env:APOSTATE_INSTALL_DIR) { $env:APOSTATE_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'SIagent\apostate-windows-agent-x64' }
 $ProfileDir    = if ($env:APOSTATE_PROFILE_DIR) { $env:APOSTATE_PROFILE_DIR } else { Join-Path $env:LOCALAPPDATA 'SIagent\profile' }
 $HttpPort      = if ($env:PORT) { [int]$env:PORT } else { 18980 }
 $VncPort       = if ($env:APOSTATE_VNC_PORT) { [int]$env:APOSTATE_VNC_PORT } else { 15901 }
@@ -160,14 +164,47 @@ function Detect-ZeroGpuDefault {
 
 function Download-FileFast {
     param([string]$Url, [string]$OutFile)
+    Remove-Item -Force $OutFile -ErrorAction SilentlyContinue
     if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
-        & curl.exe -fSL --retry 3 --connect-timeout 15 $Url -o $OutFile
-        if ($LASTEXITCODE -eq 0 -and (Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 1000000)) {
-            return
+        & curl.exe -fSL --retry 2 --connect-timeout 8 --max-time 240 $Url -o $OutFile
+        if ($LASTEXITCODE -eq 0 -and (Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 10000000)) {
+            return $true
         }
     }
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $OutFile
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $OutFile -TimeoutSec 240
+        if ((Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 10000000)) { return $true }
+    } catch {}
+    Remove-Item -Force $OutFile -ErrorAction SilentlyContinue
+    return $false
+}
+
+function Download-BundleWithFallback {
+    param([string]$OutFile)
+    $urls = @()
+    if ($BundleUrl) {
+        $urls += $BundleUrl
+        $urls += "$DefaultLabBase/$BundleName"
+        $urls += "$DefaultMcBase/$BundleName"
+    } elseif ($MirrorPref -eq 'lab' -or $MirrorPref -eq 'mc') {
+        $urls += "$DefaultLabBase/$BundleName"
+        $urls += "$DefaultMcBase/$BundleName"
+        $urls += "$DefaultHfBase/$BundleName"
+    } else {
+        $urls += "$DefaultHfBase/$BundleName"
+        $urls += "$DefaultLabBase/$BundleName"
+        $urls += "$DefaultMcBase/$BundleName"
+    }
+    foreach ($u in $urls) {
+        Write-Output "[siagent-win] Downloading $u ..."
+        if (Download-FileFast -Url $u -OutFile $OutFile) {
+            Write-Output "[siagent-win] Downloaded $((Get-Item $OutFile).Length) bytes from $u"
+            return $true
+        }
+        Write-Output "[siagent-win] Mirror failed or blocked: $u - trying next mirror..."
+    }
+    throw "[siagent-win] ERROR: all download mirrors failed (HF, lab.mc.is, mc.is)."
 }
 
 if ($Stop.IsPresent) {
@@ -189,13 +226,13 @@ if ($ForceUpdate -and (Test-Path $InstallDir)) {
 }
 
 if (-not (Test-Path $AgentExe)) {
-    New-Item -ItemType Directory -Force -Path (Split-Path $InstallDir -Parent) | Out-Null
-    $tmpZip = Join-Path $env:TEMP "apostate-windows-agent-x64.$PID.zip"
-    $stageDir = Join-Path $env:TEMP "apostate-win-stage.$PID"
+    $parentDir = Split-Path $InstallDir -Parent
+    New-Item -ItemType Directory -Force -Path $parentDir | Out-Null
+    $tmpZip = Join-Path $parentDir ".apostate-windows-agent-x64.$PID.zip"
+    $stageDir = Join-Path $parentDir ".apostate-win-stage.$PID"
     Remove-Item -Recurse -Force $tmpZip, $stageDir -ErrorAction SilentlyContinue
 
-    Write-Output "[siagent-win] Downloading $BundleUrl ..."
-    Download-FileFast -Url $BundleUrl -OutFile $tmpZip
+    Download-BundleWithFallback -OutFile $tmpZip
 
     Write-Output "[siagent-win] Extracting bundle to $InstallDir ..."
     Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -4,11 +4,19 @@
   "version": "v2026.12.29.3",
   "chromium_version": "155.0.8059.31",
   "repository": "https://github.com/amcisvn/SIagent",
-  "hf_base_url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate",
+  "mirrors": {
+    "primary_hf": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate",
+    "fallback_lab": "https://lab.mc.is/assets",
+    "fallback_mc": "https://mc.is/assets"
+  },
   "artifacts": {
     "linux_x64_zst": {
       "filename": "apostate-linux-agent-x64.tar.zst",
       "url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-linux-agent-x64.tar.zst",
+      "fallback_urls": [
+        "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.zst",
+        "https://mc.is/assets/apostate-linux-agent-x64.tar.zst"
+      ],
       "bytes": 190851553,
       "sha256": "100f77eb0418e7ecd8803924160c987e4ec71a8bd31938752e5754bb934ab856",
       "when": "Linux x86_64 with zstd installed"
@@ -16,6 +24,10 @@
     "linux_x64_gz": {
       "filename": "apostate-linux-agent-x64.tar.gz",
       "url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-linux-agent-x64.tar.gz",
+      "fallback_urls": [
+        "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.gz",
+        "https://mc.is/assets/apostate-linux-agent-x64.tar.gz"
+      ],
       "bytes": 197139853,
       "sha256": "ff9224919a1741417fe7ca08b1c665354a3acd423b630db06e7c0e697c1183a2",
       "when": "Linux x86_64 minimal / gVisor without zstd"
@@ -23,6 +35,10 @@
     "windows_x64_zip": {
       "filename": "apostate-windows-agent-x64.zip",
       "url": "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-windows-agent-x64.zip",
+      "fallback_urls": [
+        "https://lab.mc.is/assets/apostate-windows-agent-x64.zip",
+        "https://mc.is/assets/apostate-windows-agent-x64.zip"
+      ],
       "bytes": 221571585,
       "sha256": "fb41ce28a665d6ca74e2bc539d9f00f35068c1af1ec96cf928c622c44a49fce2",
       "when": "Windows x64 (contains apostate.exe + lean Chromium 155 with AAIO 0178)"
@@ -31,8 +47,10 @@
   "entrypoints": {
     "linux": "scripts/deploy.sh",
     "linux_bootstrap": "scripts/bootstrap-linux.sh",
+    "linux_lab_bootstrap": "https://lab.mc.is/assets/bootstrap-linux-cloud.sh",
     "windows_ps1": "scripts/deploy.ps1",
     "windows_cmd": "scripts/deploy.cmd",
+    "windows_lab_bootstrap": "https://lab.mc.is/assets/bootstrap-windows.ps1",
     "verify": "scripts/verify.py"
   },
   "ports": {

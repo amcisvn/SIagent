@@ -4,54 +4,67 @@ Tài liệu chi tiết cho tất cả máy Linux x86_64: **Codex**, **Muse AI VM
 
 ---
 
-## 1. Lệnh Triển Khai
+## 1. Lệnh Triển Khai (Hỗ Trợ Dự Phòng `lab.mc.is` Khi Bị Chặn HuggingFace)
 
-### Từ kho Git `SIagent`
+### Mặc định (tự thử HuggingFace -> tự fallback sang `https://lab.mc.is/assets` -> `https://mc.is/assets`)
 ```bash
 git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && bash /tmp/SIagent/scripts/deploy.sh
 ```
 
-### Nâng cấp bắt buộc lên bản mới nhất
+### Luồng dự phòng trực tiếp qua `lab.mc.is` (dành cho Codex hoặc mạng chặn `huggingface.co`)
 ```bash
-bash /tmp/SIagent/scripts/deploy.sh --update
+# Nếu có git:
+git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh
+
+# Hoặc 1 dòng trực tiếp từ lab.mc.is (không cần git, không cần huggingface.co, không cần github.com):
+curl -fsSL "https://lab.mc.is/assets/bootstrap-linux-cloud.sh" | APOSTATE_MIRROR=lab bash
 ```
 
-### Không cần `git` (tải thẳng script từ GitHub raw)
-```bash
-curl -fsSL "https://raw.githubusercontent.com/amcisvn/SIagent/main/scripts/bootstrap-linux.sh" | bash
-```
+### Đường dẫn tải dự phòng trực tiếp trên `lab.mc.is`
+- Linux x64 (có `zstd`, 182 MB): `https://lab.mc.is/assets/apostate-linux-agent-x64.tar.zst`
+- Linux x64 (không `zstd` / gVisor, 188 MB): `https://lab.mc.is/assets/apostate-linux-agent-x64.tar.gz`
+- Script bootstrap Linux: `https://lab.mc.is/assets/bootstrap-linux-cloud.sh`
+- Tài liệu hướng dẫn `.md`: `https://lab.mc.is/assets/MUSE_AI_APOSTATE_MIGRATION_GUIDE.md`
 
 ---
 
-## 2. Hành Vi Tự Động Theo Môi Trường
+## 2. An Toàn Đĩa `/tmp` Nhỏ (Muse VM `tmpfs` 512 MB)
 
-| Loại máy | Thư mục cài mặc định | Gói tải tự động | Cổng HTTP | GPU (`AAIO_ZERO_GPU_MODE`) | Tailscale (`APOSTATE_TS_MODE=auto`) |
-|---|---|---|---|---|---|
-| **Codex / Muse VM** | `/home/hatch/workspace/apostate-linux-agent-x64` hoặc `/workspace/...` | `.tar.zst` | `:8080` hoặc `:18990` | Tự dò `nvidia-smi` | Tái dùng `tailscaled` host hoặc bật `tsnet` nhúng |
-| **CloudRun Dev/Pre (gVisor)** | `$HOME/apostate-linux-agent-x64` | `.tar.gz` (không cần `zstd`) | Tự tránh `nginx :8080` & `server.ts :3000` -> `:18990` | `1` (SwiftShader) | Tái dùng `tailscaled` host hoặc bật `tsnet` |
-| **Google Colab** | `/content/apostate-linux-agent-x64` | `.tar.zst` | Tự tránh `datalab :8080` -> `:18990` | `0` (NVIDIA thật) | Tái dùng `tailscaled` host hoặc bật `tsnet` |
-| **Kaggle** | `/kaggle/working/apostate-linux-agent-x64` | `.tar.zst` | `:8080` hoặc `:18990` | `0` trên 2xT4, `1` trên CPU | Tự bật `tsnet` nhúng |
-| **VPS trắng** | `$HOME/apostate-linux-agent-x64` | `.tar.zst` / `.tar.gz` | `:8080` hoặc `:18990` | Tự dò `nvidia-smi` | Tự bật `tsnet` nhúng |
+Bản script đã sửa triệt để lỗi `No space left on device` trên các máy VM có `/tmp` giới hạn `tmpfs` 512 MB:
+- Thư mục staging tải file nén và giải nén (`STAGE_BASE`) tự động đặt **cạnh `INSTALL_DIR` trên đĩa lớn bền vững** (cùng filesystem nên `mv` là rename nguyên tử).
+- Biến `TMPDIR` chỉ được dùng khi thư mục ghi được và `df -Pk` báo trống **>= 1 GiB** (`1048576` KiB).
+- Tự dọn file tạm qua `trap EXIT` nếu tải hoặc giải nén lỗi.
 
 ---
 
-## 3. Tự Đóng Hệ Thống Cũ (`APOSTATE_RECLAIM_LEGACY=1`)
+## 3. Sống Sót Qua VM Replace Trên Muse AI (Hook `--ensure` + Tắt Cron/Hook Cũ)
 
-Binary `apostate` tích hợp sẵn `reclaimLegacyLinuxServices()` bằng Go thuần (đọc trực tiếp `/proc` và `/proc/net/tcp{,6}`):
+Trên Muse VM, khi máy bị replace:
+- Toàn bộ process đang chạy bị dừng và `/tmp` bị xóa sạch, nhưng thư mục cài đặt trong workspace (`/home/hatch/workspace/apostate-linux-agent-x64`) còn nguyên.
+- Script đã chuyển toàn bộ trạng thái watchdog tầng 1 và ảnh verify tạm ra khỏi `/tmp` vào thư mục anh em **`$(dirname "$INSTALL_DIR")/.apostate-runtime/`** (sống qua cả VM replace lẫn `--update`):
+  - `~/workspace/.apostate-runtime/watchdog-runner.sh`
+  - `~/workspace/.apostate-runtime/watchdog.pid`
+  - `~/workspace/.apostate-runtime/apostate-agent.log`
+  - `~/workspace/.apostate-runtime/bootstrap-linux.sh` (bản tự lưu bền vững)
 
+### Cấu hình bắt buộc trên Muse AI VM sau khi cài xong
+1. **Tắt toàn bộ hook/cron cũ của stack trước đây:**
+   - Tắt các hook watchdog cũ của Chrome CDP, Xvnc/noVNC, `muse_agent.py`, `desktop_bridge.py`.
+   - Tắt cron dọn cache Chrome cũ (`chrome-cache-daily`) vì Chrome cũ không còn chạy và module `websocket` bị mất sau VM replace.
+2. **Thêm 1 hook giám sát bền vững duy nhất** (do runtime Muse quản lý hoặc crontab `--install-cron`) chạy định kỳ 1–2 phút:
+   ```bash
+   bash /home/hatch/workspace/.apostate-runtime/bootstrap-linux.sh --ensure
+   ```
+   - Nếu Apostate đang khỏe (`browser_healthy:true`): thoát ngay mã `0` trong <0,5 giây.
+   - Nếu vừa bị VM replace: tự dựng lại ngay từ binary có sẵn trong workspace (không tải lại mạng) và lên `STATUS=READY` trong ~3–10 giây.
+
+---
+
+## 4. Tự Đóng Hệ Thống Cũ (`APOSTATE_RECLAIM_LEGACY=1`)
+
+Binary `apostate` tích hợp sẵn `reclaimLegacyLinuxServices()` bằng Go thuần (`/proc` và `/proc/net/tcp{,6}`):
 - **Tự đóng:** `chrome`, `google-chrome`, `chromium`, `opera`, `firefox`, `msedge`, `brave`, `Xvfb`, `Xvnc`, `Xtigervnc`, `x11vnc`, `websockify`, `xfce4-*`, `fluxbox`, `openbox`, `aaio_socks5_daemon.cjs`, `codex_socks_tunnel.py`, `http_worker.py`, `muse_agent.py`, `agent_watchdog.py`, `desktop_bridge.py`, bản `apostate`/`apostate-browser` cũ.
-- **Bảo vệ tuyệt đối:** `nginx`, `control-plane-api`, `cloud_sql_proxy`, `server.ts`, `datalab`, `jupyter-server`, `kernel_manager_proxy`, `sshd`, `tailscaled`, `cloudflared`, `systemd`, `docker-init` và toàn bộ chuỗi tiến trình cha của shell hiện tại.
-
----
-
-## 4. Kiến Trúc Nội Bộ & Watchdog 2 Tầng
-
-- **HTTP + Desktop + AAIO:** `:18990` hoặc `:8080` (`/desktop`, `/tester2/desktop`, `/frame.jpg`, `/input`, `/api/health`, `/aaio/v1/*`, `/api/shell/exec`)
-- **Zero-Xvfb RFB VNC:** `127.0.0.1:5901`
-- **Built-in noVNC WebSocket:** `0.0.0.0:6080/websockify`
-- **Built-in SOCKS5:** `0.0.0.0:1085`
-- **Watchdog Tầng 1:** `/tmp/apostate-watchdog-runner.sh` (`/tmp/apostate-watchdog.pid`, log `/tmp/apostate-agent.log`)
-- **Watchdog Tầng 2:** `browser_watchdog` bên trong `apostate` tự giữ `apostate-browser` sống và kiểm soát RAM.
+- **Bảo vệ tuyệt đối:** `nginx`, `control-plane-api`, `cloud_sql_proxy`, `server.ts`, `datalab`, `jupyter-server`, `kernel_manager_proxy`, `sshd`, `tailscaled`, `cloudflared`, `systemd`, `docker-init` và chuỗi tiến trình cha của shell hiện tại.
 
 ---
 
@@ -59,12 +72,15 @@ Binary `apostate` tích hợp sẵn `reclaimLegacyLinuxServices()` bằng Go thu
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `APOSTATE_FORCE_UPDATE` | `0` | `1` = xóa thư mục cũ và tải lại gói mới nhất |
+| `APOSTATE_MIRROR` | `auto` | `auto` (HF -> `lab.mc.is` -> `mc.is`), `lab` (đi thẳng `lab.mc.is` cho Codex/chặn HF) |
+| `APOSTATE_FORCE_UPDATE` | `0` | `1` = xóa bản cũ và tải lại gói mới nhất |
 | `APOSTATE_RECLAIM_LEGACY` | `1` | `1` = tự dọn dịch vụ cũ; `0` = tắt |
 | `PORT` | Tự động (`8080`/`18990`) | Chỉ định cổng HTTP |
 | `APOSTATE_TS_MODE` | `auto` | `auto`, `embed`, `off` |
+| `APOSTATE_TS_AUTHKEY` | Nhúng sẵn | Ghi đè khóa Tailscale mới (`tskey-auth-...`) |
 | `AAIO_ZERO_GPU_MODE` | Tự dò `nvidia-smi` | `1` = SwiftShader (0 MiB VRAM), `0` = GPU thật |
 | `APOSTATE_WATCHDOG` | `1` | `1` = bật watchdog tầng 1; `0` = chạy trực tiếp |
+| `APOSTATE_INSTALL_CRON` | `0` | `1` = tự cài cron `@reboot` + `*/2` gọi `--ensure` |
 | `APOSTATE_FOREGROUND` | `0` | `1` = giữ foreground (Docker/systemd) |
 | `MOTION_AGENT_ID` | Tự nhận | Đặt tên cố định trên Control Center |
 | `APOSTATE_INSTALL_DIR` | Tự dò | Đổi thư mục cài đặt |

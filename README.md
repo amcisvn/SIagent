@@ -3,123 +3,108 @@
 Kho Git triển khai tự động **Apostate Agent (`v2026.12.29.3`, Chromium `155.0.8059.31` + AAIO `0177`/`0178`)** trên cả **Linux x86_64** và **Windows x64**.
 
 Bất kỳ AI Agent nào (Codex, Muse AI, Claude, Antigravity, Gemini CLI) hoặc người vận hành chỉ cần đọc file `README.md` / `AGENTS.md` này, tải kho `SIagent` về và chạy đúng 1 lệnh theo hệ điều hành là tự động:
-1. Tải gói binary chuẩn từ HuggingFace (`mmocenter123/desktop-relay-binaries/apostate/`).
-2. Tự dọn dịch vụ trùng lặp cũ (Linux: tự đóng Chrome/Opera/Xvfb/x11vnc/websockify/XFCE/proxy cũ mà vẫn bảo vệ tuyệt đối `nginx`, `server.ts`, `datalab`, `sshd`, `tailscaled`, `cloudflared`).
-3. Tự nhận cấu hình phần cứng GPU/CPU (`AAIO_ZERO_GPU_MODE=0` nếu có GPU thật, `1` nếu không GPU).
-4. Khởi chạy **Watchdog tự khôi phục 2 tầng** (tầng 1 supervisor tự khởi động lại `apostate`, tầng 2 giữ `apostate-browser`).
-5. Tự kết nối **Tailscale Mesh (`APOSTATE_TS_MODE=auto`)** + **MCP / Desktop Relay** để hiện card **LIVE** trên Control Center (`Desktop Grid`).
-6. Tự chạy kiểm chứng đầu cuối (`/api/health`, `/aaio/v1/health`, `/frame.jpg`, `POST /input`) và in `STATUS=READY`.
+1. Tải gói binary chuẩn từ **HuggingFace**, và **tự động chuyển sang mirror dự phòng `https://lab.mc.is/assets/...` (và `https://mc.is/assets/...`)** nếu máy bị chặn `huggingface.co` (như máy Codex).
+2. Giải nén an toàn cạnh `INSTALL_DIR` trên đĩa lớn (tránh tràn `/tmp` `tmpfs` 512 MB trên Muse VM).
+3. Tự dọn dịch vụ trùng lặp cũ (Linux: tự đóng Chrome/Opera/Xvfb/x11vnc/websockify/XFCE/proxy cũ mà vẫn bảo vệ tuyệt đối `nginx`, `server.ts`, `datalab`, `sshd`, `tailscaled`, `cloudflared`).
+4. Lưu trạng thái watchdog bền vững trong thư mục anh em `$(dirname "$INSTALL_DIR")/.apostate-runtime/` (không mất khi xóa `/tmp` hay khi `--update`), hỗ trợ `--ensure` để tự dựng lại sau khi Muse VM bị replace.
+5. Tự nhận phần cứng GPU/CPU (`AAIO_ZERO_GPU_MODE=0` khi có GPU thật, `1` khi không GPU), nối Tailscale (`APOSTATE_TS_MODE=auto`) và tự kiểm chứng in `STATUS=READY`.
 
 ---
 
 ## 1. Triển Khai Nhanh Trên Linux (Codex, Muse VM, CloudRun, Colab, Kaggle, VPS)
 
-### Cách 1 — Clone kho Git `SIagent` và chạy (khuyến nghị cho AI Agent)
+### Cách 1 — Clone kho Git `SIagent` và chạy (tự fallback `huggingface.co` -> `lab.mc.is`)
 ```bash
 git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && bash /tmp/SIagent/scripts/deploy.sh
 ```
 
-### Cách 2 — Chạy trực tiếp 1 dòng không cần `git`
+### Cách 2 — Máy bị chặn HuggingFace (Codex): ép tải thẳng qua `lab.mc.is`
+```bash
+git clone --depth 1 https://github.com/amcisvn/SIagent.git /tmp/SIagent && APOSTATE_MIRROR=lab bash /tmp/SIagent/scripts/deploy.sh
+```
+Hoặc chạy 1 dòng trực tiếp từ `lab.mc.is` (không cần `git`, không cần `huggingface.co`, không cần `github.com`):
+```bash
+curl -fsSL "https://lab.mc.is/assets/bootstrap-linux-cloud.sh" | APOSTATE_MIRROR=lab bash
+```
+
+### Cách 3 — Chạy 1 dòng từ GitHub raw (không cần `git`)
 ```bash
 curl -fsSL "https://raw.githubusercontent.com/amcisvn/SIagent/main/scripts/bootstrap-linux.sh" | bash
 ```
 
-### Lệnh quản trị Linux
+### Lệnh quản trị Linux & Khôi phục sau VM replace (Muse)
 ```bash
-# Kiểm tra & verify hệ thống đang chạy
+# Kiểm tra nhanh & tự dựng lại nếu bị chết sau VM replace (không tải lại binary nếu đã có)
+bash "$(dirname "$INSTALL_DIR")/.apostate-runtime/bootstrap-linux.sh" --ensure
+
+# Kiểm tra & verify toàn bộ endpoint (HTTP, AAIO 0177/0178, JPEG, Input, Watchdog)
 bash /tmp/SIagent/scripts/deploy.sh --verify
 
 # Ép tải lại bản mới nhất & khởi động lại
 bash /tmp/SIagent/scripts/deploy.sh --update
 
-# Chạy foreground (Docker PID 1 / systemd / tmux)
-bash /tmp/SIagent/scripts/deploy.sh --foreground
+# Bật thêm cron @reboot + */2 phút tự --ensure (VPS/VM có crontab)
+bash /tmp/SIagent/scripts/deploy.sh --install-cron
 
 # Dừng toàn bộ watchdog + apostate + apostate-browser
 bash /tmp/SIagent/scripts/deploy.sh --stop
 ```
 
-Chi tiết đầy đủ về cơ chế tự đóng dịch vụ cũ, bảng tương thích từng môi trường và biến môi trường Linux: xem [docs/LINUX.md](docs/LINUX.md).
+Chi tiết đầy đủ cho Linux, luồng dự phòng `lab.mc.is` và cấu hình hook bền vững cho Muse VM: xem [docs/LINUX.md](docs/LINUX.md).
 
 ---
 
 ## 2. Triển Khai Nhanh Trên Windows x64 (Workstation, VPS, VM)
 
-### Cách 1 — Clone kho Git `SIagent` và chạy (PowerShell)
+### Cách 1 — Clone kho Git `SIagent` và chạy (PowerShell, tự fallback `lab.mc.is`)
 ```powershell
 git clone --depth 1 https://github.com/amcisvn/SIagent.git "$env:TEMP\SIagent"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\SIagent\scripts\deploy.ps1"
 ```
 
-### Cách 2 — Chạy trực tiếp 1 dòng không cần `git` (PowerShell)
+### Cách 2 — Máy Windows bị chặn HuggingFace: tải thẳng từ `lab.mc.is`
+```powershell
+$env:APOSTATE_MIRROR="lab"; irm "https://lab.mc.is/assets/bootstrap-windows.ps1" | iex
+```
+
+### Cách 3 — Chạy trực tiếp 1 dòng từ GitHub (không cần `git`)
 ```powershell
 irm "https://raw.githubusercontent.com/amcisvn/SIagent/main/scripts/deploy.ps1" | iex
 ```
 
-### Cách 3 — Chạy qua CMD sau khi clone
-```cmd
-scripts\deploy.cmd
-```
-
 ### Lệnh quản trị Windows
 ```powershell
-# Kiểm tra & verify hệ thống đang chạy
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Verify
-
-# Ép cập nhật bản Windows mới nhất
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Update
-
-# Đăng ký tự chạy cùng Windows (Scheduled Task ONLOGON) + khởi chạy ngay
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -InstallTask
-
-# Dừng watchdog + apostate.exe + trình duyệt quản lý bởi SIagent
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Stop
 ```
 
-Chi tiết cổng mặc định (`:18980`, VNC `:15901`, noVNC `:16080`, SOCKS5 `:11085`) để không đụng dịch vụ production cục bộ: xem [docs/WINDOWS.md](docs/WINDOWS.md).
+Chi tiết cổng mặc định (`:18980`, VNC `:15901`, noVNC `:16080`, SOCKS5 `:11085`): xem [docs/WINDOWS.md](docs/WINDOWS.md).
 
 ---
 
-## 3. Kiểm Chứng Đa Nền Tảng (Linux & Windows)
+## 3. Mirror Tải Binary Chính & Dự Phòng (`lab.mc.is`)
+
+Script tự thử mirror theo thứ tự: **HuggingFace -> `https://lab.mc.is/assets` -> `https://mc.is/assets`** (khi đặt `APOSTATE_MIRROR=lab`, đi thẳng `lab.mc.is` trước).
+
+| Nền tảng | File | Kích thước | Mirror 1 (HuggingFace) | Mirror dự phòng (`lab.mc.is` — dùng khi chặn HF) | SHA-256 |
+|---|---|---:|---|---|---|
+| Linux x64 (có `zstd`) | `apostate-linux-agent-x64.tar.zst` | 182.0 MB | `.../apostate/apostate-linux-agent-x64.tar.zst` | `https://lab.mc.is/assets/apostate-linux-agent-x64.tar.zst` | `100f77eb0418e7ecd8803924160c987e4ec71a8bd31938752e5754bb934ab856` |
+| Linux x64 (không `zstd` / gVisor) | `apostate-linux-agent-x64.tar.gz` | 188.0 MB | `.../apostate/apostate-linux-agent-x64.tar.gz` | `https://lab.mc.is/assets/apostate-linux-agent-x64.tar.gz` | `ff9224919a1741417fe7ca08b1c665354a3acd423b630db06e7c0e697c1183a2` |
+| Windows x64 | `apostate-windows-agent-x64.zip` | 211.3 MB | `.../apostate/apostate-windows-agent-x64.zip` | `https://lab.mc.is/assets/apostate-windows-agent-x64.zip` | `fb41ce28a665d6ca74e2bc539d9f00f35068c1af1ec96cf928c622c44a49fce2` |
+| Script Linux | `bootstrap-linux-cloud.sh` | ~14 KB | `.../apostate/bootstrap-linux-cloud.sh` | `https://lab.mc.is/assets/bootstrap-linux-cloud.sh` | — |
+| Script Windows | `bootstrap-windows.ps1` | ~15 KB | `.../apostate/bootstrap-windows.ps1` | `https://lab.mc.is/assets/bootstrap-windows.ps1` | — |
+
+---
+
+## 4. Kiểm Chứng Đa Nền Tảng
 
 ```bash
 python3 scripts/verify.py
 ```
-(Hoặc `python scripts\verify.py` trên Windows.)
 
 Tiêu chí đạt chuẩn (`STATUS=READY`):
 - `BROWSER_HEALTHY=True`, `DESKTOP_READY=True`
 - `CAPS_OK=True` (`0177` + `0178` trên Linux; `0178` trên Windows)
-- `FRAME_JPG` > 5000 bytes, magic header `ffd8ff` (JPEG hợp lệ)
-- `INPUT` trả `{"ok": true, ...}`
-
----
-
-## 4. Gói Binary Chính Thức (`manifest.json`)
-
-Kho Git chỉ chứa script nhẹ và tài liệu (<100 KB) để `git clone` tức thì. Các gói binary nặng được tự động tải từ HuggingFace CDN công khai (`mmocenter123/desktop-relay-binaries/apostate/`):
-
-| Nền tảng | File | Kích thước | SHA-256 |
-|---|---|---:|---|
-| Linux x64 (có `zstd`) | `apostate-linux-agent-x64.tar.zst` | 182.0 MB | `100f77eb0418e7ecd8803924160c987e4ec71a8bd31938752e5754bb934ab856` |
-| Linux x64 (không `zstd` / gVisor) | `apostate-linux-agent-x64.tar.gz` | 188.0 MB | `ff9224919a1741417fe7ca08b1c665354a3acd423b630db06e7c0e697c1183a2` |
-| Windows x64 (`apostate.exe` + Chromium 155) | `apostate-windows-agent-x64.zip` | 211.3 MB | `fb41ce28a665d6ca74e2bc539d9f00f35068c1af1ec96cf928c622c44a49fce2` |
-
----
-
-## 5. Cấu Trúc Thư Mục
-
-```text
-SIagent/
-├── README.md                 # Hướng dẫn chính cho người dùng & AI Agent
-├── AGENTS.md                 # Giao thức thực thi tự động dành riêng cho AI Agent
-├── manifest.json             # Danh sách URL + SHA-256 + cổng chuẩn Linux/Windows
-├── scripts/
-│   ├── deploy.sh             # Entrypoint Linux (gọi bootstrap-linux.sh)
-│   ├── bootstrap-linux.sh    # Bộ cài + tự dọn legacy + watchdog 2 tầng Linux
-│   ├── deploy.ps1            # Bộ cài + watchdog 2 tầng + verify Windows
-│   ├── deploy.cmd            # Wrapper CMD 1-click Windows
-│   └── verify.py             # Công cụ verify đa nền tảng (Python stdlib)
-└── docs/
-    ├── LINUX.md              # Chi tiết triển khai & bảng auto-reclaim Linux
-    └── WINDOWS.md            # Chi tiết triển khai & tách cổng an toàn Windows
-```
+- `FRAME_JPG` > 5000 bytes, magic header `ffd8ff`
+- `INPUT` trả `{"ok": true, "trusted": true, ...}`

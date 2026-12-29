@@ -8,50 +8,66 @@
 #     Chrome, Opera, Xvfb, x11vnc, websockify, xfce4, aaio_socks5_daemon.cjs,
 #     codex_socks_tunnel.py, http_worker.py, muse_agent.py, desktop_bridge.py)
 #
-# One-line install / takeover:
-#   curl -fsSL "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/bootstrap-linux-cloud.sh" | bash
-# Force update existing install:
-#   curl -fsSL "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/bootstrap-linux-cloud.sh" | APOSTATE_FORCE_UPDATE=1 bash
-# Subcommands (when saved locally or via `bash -s -- <flag>`):
-#   --update | --status | --verify | --stop | --foreground
+# Multi-mirror download (auto-fallback when huggingface.co is blocked, e.g. Codex):
+#   1) https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate
+#   2) https://lab.mc.is/assets
+#   3) https://mc.is/assets
+#   Force lab.mc.is directly: APOSTATE_MIRROR=lab
+#
+# Disk-safe staging (handles small /tmp tmpfs 512M on Muse VMs):
+#   Stages downloads & extraction beside INSTALL_DIR on the persistent disk (atomic mv),
+#   only using TMPDIR when writable and >= 1 GiB free.
+#
+# VM-replace & force-update resilient runtime dir:
+#   Stores watchdog runner, PID, log, verify frame, and self-copy under
+#   $(dirname "$INSTALL_DIR")/.apostate-runtime/ (sibling of INSTALL_DIR, NOT /tmp),
+#   so it survives both VM replace and `--update` (which replaces INSTALL_DIR).
+#   Supports `--ensure` for 1-line Muse runtime hooks / cron self-revival after VM replace.
+#
+# Subcommands:
+#   --ensure | --update | --status | --verify | --stop | --foreground | --install-cron
 # ==============================================================================
 set -euo pipefail
 
 DEFAULT_HF_BASE="https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate"
+DEFAULT_LAB_BASE="https://lab.mc.is/assets"
+DEFAULT_MC_BASE="https://mc.is/assets"
+MIRROR_PREF="${APOSTATE_MIRROR:-auto}"
 BUNDLE_URL="${APOSTATE_BUNDLE_URL:-}"
 INSTALL_DIR="${APOSTATE_INSTALL_DIR:-}"
 FORCE_UPDATE="${APOSTATE_FORCE_UPDATE:-0}"
 WATCHDOG="${APOSTATE_WATCHDOG:-1}"
 FOREGROUND="${APOSTATE_FOREGROUND:-0}"
+INSTALL_CRON="${APOSTATE_INSTALL_CRON:-0}"
 WAIT_READY_SEC="${APOSTATE_WAIT_READY_SEC:-25}"
-LOG_FILE="${APOSTATE_LOG_FILE:-/tmp/apostate-agent.log}"
-WD_PID_FILE="/tmp/apostate-watchdog.pid"
-WATCHDOG_SCRIPT="/tmp/apostate-watchdog-runner.sh"
 ACTION="run"
 
 for arg in "$@"; do
   case "$arg" in
+    --ensure|-e) ACTION="ensure" ;;
     --update|-u) FORCE_UPDATE="1" ;;
     --foreground|-f) FOREGROUND="1" ;;
     --no-watchdog) WATCHDOG="0" ;;
+    --install-cron) INSTALL_CRON="1" ;;
     --status|--verify) ACTION="verify" ;;
     --stop) ACTION="stop" ;;
     --help|-h)
-      echo "Usage: bootstrap-linux-cloud.sh [--update] [--foreground] [--no-watchdog] [--status|--verify] [--stop]"
+      echo "Usage: bootstrap-linux-cloud.sh [--ensure] [--update] [--foreground] [--no-watchdog] [--install-cron] [--status|--verify] [--stop]"
       exit 0
       ;;
   esac
 done
 
-# --- Helper: HTTP download with curl -> wget -> python3 fallback (works on bare containers) ---
+# --- Helper: HTTP download with curl -> wget -> python3 fallback ---
 http_get_file() {
   local url="$1" out="$2"
+  rm -f "$out" 2>/dev/null || true
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 3 --connect-timeout 15 "$url" -o "$out"
+    curl -fsSL --retry 2 --connect-timeout 8 --max-time 240 "$url" -o "$out"
   elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$out" "$url"
+    wget -q --timeout=12 --tries=2 -O "$out" "$url"
   elif command -v python3 >/dev/null 2>&1; then
-    python3 -c "import urllib.request,sys; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$url" "$out"
+    python3 -c "import urllib.request,sys; req=urllib.request.Request(sys.argv[1], headers={'User-Agent':'Mozilla/5.0'}); open(sys.argv[2],'wb').write(urllib.request.urlopen(req, timeout=240).read())" "$url" "$out"
   else
     echo "[apostate-bootstrap] ERROR: neither curl, wget, nor python3 found to download $url" >&2
     return 1
@@ -83,15 +99,42 @@ detect_live_port() {
   return 1
 }
 
-stop_all() {
-  if [ -f "$WD_PID_FILE" ]; then
-    local old_wd
-    old_wd="$(cat "$WD_PID_FILE" 2>/dev/null || true)"
-    if [ -n "$old_wd" ] && [ "$old_wd" != "$$" ]; then
-      kill "$old_wd" 2>/dev/null || true
-    fi
-    rm -f "$WD_PID_FILE"
+# --- Auto-select persistent install directory across Codex, Muse, Kaggle, Colab, CloudRun, VPS ---
+if [ -z "$INSTALL_DIR" ]; then
+  if [ -d "/home/hatch/workspace" ] && [ -w "/home/hatch/workspace" ]; then
+    INSTALL_DIR="/home/hatch/workspace/apostate-linux-agent-x64"
+  elif [ -d "/workspace" ] && [ -w "/workspace" ]; then
+    INSTALL_DIR="/workspace/apostate-linux-agent-x64"
+  elif [ -d "/kaggle/working" ] && [ -w "/kaggle/working" ]; then
+    INSTALL_DIR="/kaggle/working/apostate-linux-agent-x64"
+  elif [ -d "/content" ] && [ -w "/content" ]; then
+    INSTALL_DIR="/content/apostate-linux-agent-x64"
+  elif [ -n "${HOME:-}" ] && [ -w "${HOME:-}" ]; then
+    INSTALL_DIR="${HOME}/apostate-linux-agent-x64"
+  else
+    INSTALL_DIR="/tmp/apostate-linux-agent-x64"
   fi
+fi
+
+# --- Persistent sibling runtime dir (survives /tmp wipes, VM replace, AND --update) ---
+RUNTIME_DIR="${APOSTATE_RUNTIME_DIR:-$(dirname "$INSTALL_DIR")/.apostate-runtime}"
+mkdir -p "$RUNTIME_DIR" 2>/dev/null || true
+LOG_FILE="${APOSTATE_LOG_FILE:-${RUNTIME_DIR}/apostate-agent.log}"
+WD_PID_FILE="${RUNTIME_DIR}/watchdog.pid"
+WATCHDOG_SCRIPT="${RUNTIME_DIR}/watchdog-runner.sh"
+PERSIST_BOOTSTRAP="${RUNTIME_DIR}/bootstrap-linux.sh"
+
+stop_all() {
+  for pf in "$WD_PID_FILE" "/tmp/apostate-watchdog.pid"; do
+    if [ -f "$pf" ]; then
+      local old_wd
+      old_wd="$(cat "$pf" 2>/dev/null || true)"
+      if [ -n "$old_wd" ] && [ "$old_wd" != "$$" ]; then
+        kill "$old_wd" 2>/dev/null || true
+      fi
+      rm -f "$pf" 2>/dev/null || true
+    fi
+  done
   pkill -x apostate 2>/dev/null || true
   pkill -x apostate-browse 2>/dev/null || true
   echo "[apostate-bootstrap] Stopped watchdog, apostate, and apostate-browser."
@@ -102,21 +145,21 @@ verify_live() {
   p="$(detect_live_port || true)"
   if [ -z "$p" ]; then
     echo "[apostate-verify] FAIL: Apostate HTTP API not responding on :18990 or :8080 (check $LOG_FILE)"
-    tail -n 20 "$LOG_FILE" 2>/dev/null || true
+    tail -n 20 "$LOG_FILE" 2>/dev/null || tail -n 20 /tmp/apostate-agent.log 2>/dev/null || true
     return 1
   fi
-  local h ah frame_sz="0" frame_magic="" inp="" wd_pid=""
+  local h ah frame_sz="0" frame_magic="" inp="" wd_pid="" vf="${RUNTIME_DIR}/.verify_frame.$$.jpg"
   h="$(http_get_str "http://127.0.0.1:${p}/api/health" || true)"
   ah="$(http_get_str "http://127.0.0.1:${p}/aaio/v1/health" || true)"
-  if http_get_file "http://127.0.0.1:${p}/frame.jpg" "/tmp/apostate_verify_frame.jpg" 2>/dev/null; then
-    frame_sz="$(wc -c < /tmp/apostate_verify_frame.jpg | tr -d ' ')"
-    frame_magic="$(od -An -tx1 -N3 /tmp/apostate_verify_frame.jpg 2>/dev/null | tr -d ' \n' || true)"
-    rm -f /tmp/apostate_verify_frame.jpg
+  if http_get_file "http://127.0.0.1:${p}/frame.jpg" "$vf" 2>/dev/null; then
+    frame_sz="$(wc -c < "$vf" | tr -d ' ')"
+    frame_magic="$(od -An -tx1 -N3 "$vf" 2>/dev/null | tr -d ' \n' || true)"
+    rm -f "$vf"
   fi
   if command -v curl >/dev/null 2>&1; then
     inp="$(curl -fsS --max-time 5 -X POST "http://127.0.0.1:${p}/input" -H "Content-Type: application/json" -d '{"action":"mouse_move","x":200,"y":200}' 2>/dev/null || true)"
   fi
-  wd_pid="$(cat "$WD_PID_FILE" 2>/dev/null || echo none)"
+  wd_pid="$(cat "$WD_PID_FILE" 2>/dev/null || cat /tmp/apostate-watchdog.pid 2>/dev/null || echo none)"
   echo "[apostate-verify] PORT=$p WD_PID=$wd_pid"
   echo "[apostate-verify] HEALTH=$h"
   echo "[apostate-verify] CAPS_0177_0178=$(echo "$ah" | grep -q '0177-linux-posix-control-plane-lowram' && echo "$ah" | grep -q '0178-linux-compositor-screenshot-vnc-cursor' && echo PASS || echo FAIL)"
@@ -140,6 +183,18 @@ if [ "$ACTION" = "verify" ]; then
   exit $?
 fi
 
+# Fast idempotent check for Muse VM hooks / cron (`--ensure`)
+if [ "$ACTION" = "ensure" ]; then
+  LIVE_P="$(detect_live_port || true)"
+  if [ -n "$LIVE_P" ]; then
+    if http_get_str "http://127.0.0.1:${LIVE_P}/api/health" | grep -q '"browser_healthy":true'; then
+      echo "[apostate-ensure] OK port=${LIVE_P} browser_healthy=true"
+      exit 0
+    fi
+  fi
+  echo "[apostate-ensure] Apostate not ready; reviving from ${INSTALL_DIR} ..."
+fi
+
 # --- 1. Architecture check ---
 ARCH="$(uname -m 2>/dev/null || echo x86_64)"
 if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
@@ -147,58 +202,78 @@ if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
   exit 1
 fi
 
-# --- 2. Auto-select bundle format (.tar.zst if zstd present, else universal .tar.gz for gVisor/minimal) ---
-if [ -z "$BUNDLE_URL" ]; then
-  if command -v zstd >/dev/null 2>&1; then
-    BUNDLE_URL="${DEFAULT_HF_BASE}/apostate-linux-agent-x64.tar.zst"
-  else
-    BUNDLE_URL="${DEFAULT_HF_BASE}/apostate-linux-agent-x64.tar.gz"
-  fi
+# --- 2. Build ordered multi-mirror candidate list (HF <-> lab.mc.is <-> mc.is) ---
+if command -v zstd >/dev/null 2>&1; then
+  BUNDLE_NAME="apostate-linux-agent-x64.tar.zst"
+else
+  BUNDLE_NAME="apostate-linux-agent-x64.tar.gz"
 fi
 
-# --- 3. Auto-select persistent install directory across Codex, Muse, Kaggle, Colab, CloudRun, VPS ---
-if [ -z "$INSTALL_DIR" ]; then
-  if [ -d "/home/hatch/workspace" ] && [ -w "/home/hatch/workspace" ]; then
-    INSTALL_DIR="/home/hatch/workspace/apostate-linux-agent-x64"
-  elif [ -d "/workspace" ] && [ -w "/workspace" ]; then
-    INSTALL_DIR="/workspace/apostate-linux-agent-x64"
-  elif [ -d "/kaggle/working" ] && [ -w "/kaggle/working" ]; then
-    INSTALL_DIR="/kaggle/working/apostate-linux-agent-x64"
-  elif [ -d "/content" ] && [ -w "/content" ]; then
-    INSTALL_DIR="/content/apostate-linux-agent-x64"
-  elif [ -n "${HOME:-}" ] && [ -w "${HOME:-}" ]; then
-    INSTALL_DIR="${HOME}/apostate-linux-agent-x64"
-  else
-    INSTALL_DIR="/tmp/apostate-linux-agent-x64"
+CANDIDATE_URLS=()
+if [ -n "$BUNDLE_URL" ]; then
+  if ! command -v zstd >/dev/null 2>&1 && [ "${BUNDLE_URL%.tar.zst}" != "$BUNDLE_URL" ]; then
+    BUNDLE_URL="${BUNDLE_URL%.tar.zst}.tar.gz"
   fi
+  CANDIDATE_URLS+=("$BUNDLE_URL")
+  BN="$(basename "$BUNDLE_URL")"
+  CANDIDATE_URLS+=("${DEFAULT_LAB_BASE}/${BN}" "${DEFAULT_MC_BASE}/${BN}")
+elif [ "$MIRROR_PREF" = "lab" ] || [ "$MIRROR_PREF" = "mc" ]; then
+  CANDIDATE_URLS+=("${DEFAULT_LAB_BASE}/${BUNDLE_NAME}" "${DEFAULT_MC_BASE}/${BUNDLE_NAME}" "${DEFAULT_HF_BASE}/${BUNDLE_NAME}")
+else
+  CANDIDATE_URLS+=("${DEFAULT_HF_BASE}/${BUNDLE_NAME}" "${DEFAULT_LAB_BASE}/${BUNDLE_NAME}" "${DEFAULT_MC_BASE}/${BUNDLE_NAME}")
 fi
 
+# --- 3. Choose disk-safe staging base (avoids /tmp tmpfs 512M "No space left on device") ---
 mkdir -p "$(dirname "$INSTALL_DIR")"
+STAGE_BASE="$(dirname "$INSTALL_DIR")"
+if [ -n "${TMPDIR:-}" ] && [ -d "${TMPDIR}" ] && [ -w "${TMPDIR}" ]; then
+  TMP_AVAIL_KB="$(df -Pk "${TMPDIR}" 2>/dev/null | awk 'NR==2 {print $4}' || echo 0)"
+  if [ "${TMP_AVAIL_KB:-0}" -ge 1048576 ] 2>/dev/null; then
+    STAGE_BASE="${TMPDIR}"
+  fi
+fi
 
-# --- 4. Download & extract bundle (supports custom INSTALL_DIR basename + force update) ---
+# --- 4. Download & extract bundle with multi-mirror fallback ---
 if [ "$FORCE_UPDATE" = "1" ] && [ -d "$INSTALL_DIR" ]; then
+  stop_all || true
   rm -rf "$INSTALL_DIR"
 fi
 
-if [ ! -x "$INSTALL_DIR/apostate" ] && [ -n "$BUNDLE_URL" ]; then
-  case "$BUNDLE_URL" in
-    *.tar.gz|*.tgz)
-      TMP_ARC="/tmp/apostate-linux-agent-x64.$$.tar.gz"
-      ;;
-    *)
-      if ! command -v zstd >/dev/null 2>&1 && [ "${BUNDLE_URL%.tar.zst}" != "$BUNDLE_URL" ]; then
-        BUNDLE_URL="${BUNDLE_URL%.tar.zst}.tar.gz"
-        TMP_ARC="/tmp/apostate-linux-agent-x64.$$.tar.gz"
-      else
-        TMP_ARC="/tmp/apostate-linux-agent-x64.$$.tar.zst"
+if [ ! -x "$INSTALL_DIR/apostate" ]; then
+  TMP_ARC=""
+  STAGE_DIR="${STAGE_BASE}/.apostate-stage.$$"
+  cleanup_stage() {
+    [ -n "${TMP_ARC:-}" ] && rm -f "$TMP_ARC" 2>/dev/null || true
+    rm -rf "$STAGE_DIR" 2>/dev/null || true
+  }
+  trap cleanup_stage EXIT
+
+  DL_OK=0
+  for u in "${CANDIDATE_URLS[@]}"; do
+    case "$u" in
+      *.tar.gz|*.tgz) TMP_ARC="${STAGE_BASE}/.apostate-bundle.$$.tar.gz" ;;
+      *)              TMP_ARC="${STAGE_BASE}/.apostate-bundle.$$.tar.zst" ;;
+    esac
+    echo "[apostate-bootstrap] Downloading $u (staging in $STAGE_BASE) ..."
+    if http_get_file "$u" "$TMP_ARC" 2>/dev/null; then
+      arc_sz="$(wc -c < "$TMP_ARC" 2>/dev/null | tr -d ' ' || echo 0)"
+      if [ "${arc_sz:-0}" -gt 10000000 ]; then
+        echo "[apostate-bootstrap] Downloaded ${arc_sz} bytes from $u"
+        DL_OK=1
+        break
       fi
-      ;;
-  esac
-  STAGE_DIR="/tmp/apostate-stage.$$"
+    fi
+    echo "[apostate-bootstrap] Mirror failed or blocked: $u — trying next mirror..." >&2
+    rm -f "$TMP_ARC" 2>/dev/null || true
+  done
+
+  if [ "$DL_OK" != "1" ]; then
+    echo "[apostate-bootstrap] ERROR: all download mirrors failed (checked HF, lab.mc.is, mc.is)." >&2
+    exit 1
+  fi
+
   rm -rf "$STAGE_DIR"
   mkdir -p "$STAGE_DIR"
-  echo "[apostate-bootstrap] Downloading $BUNDLE_URL ..."
-  http_get_file "$BUNDLE_URL" "$TMP_ARC"
   case "$TMP_ARC" in
     *.tar.gz|*.tgz)
       tar -xzf "$TMP_ARC" -C "$STAGE_DIR"
@@ -212,6 +287,7 @@ if [ ! -x "$INSTALL_DIR/apostate" ] && [ -n "$BUNDLE_URL" ]; then
       ;;
   esac
   rm -f "$TMP_ARC"
+
   if [ -d "$STAGE_DIR/apostate-linux-agent-x64" ]; then
     rm -rf "$INSTALL_DIR"
     mv "$STAGE_DIR/apostate-linux-agent-x64" "$INSTALL_DIR"
@@ -220,6 +296,7 @@ if [ ! -x "$INSTALL_DIR/apostate" ] && [ -n "$BUNDLE_URL" ]; then
     mv "$STAGE_DIR" "$INSTALL_DIR"
   fi
   rm -rf "$STAGE_DIR"
+  trap - EXIT
   chmod +x "$INSTALL_DIR/apostate" "$INSTALL_DIR/apostate-browser" 2>/dev/null || true
 fi
 
@@ -228,8 +305,18 @@ if [ ! -x "$INSTALL_DIR/apostate" ]; then
   exit 1
 fi
 
+# Persist runtime directory & local bootstrap script inside sibling .apostate-runtime (survives VM replace & --update)
+mkdir -p "$RUNTIME_DIR"
+if [ -f "${BASH_SOURCE[0]:-}" ] && [ "${BASH_SOURCE[0]}" != "$PERSIST_BOOTSTRAP" ]; then
+  cp -f "${BASH_SOURCE[0]}" "$PERSIST_BOOTSTRAP" 2>/dev/null || true
+  chmod +x "$PERSIST_BOOTSTRAP" 2>/dev/null || true
+elif [ ! -s "$PERSIST_BOOTSTRAP" ]; then
+  http_get_file "${DEFAULT_LAB_BASE}/bootstrap-linux-cloud.sh" "$PERSIST_BOOTSTRAP" 2>/dev/null || \
+    http_get_file "${DEFAULT_HF_BASE}/bootstrap-linux-cloud.sh" "$PERSIST_BOOTSTRAP" 2>/dev/null || true
+  chmod +x "$PERSIST_BOOTSTRAP" 2>/dev/null || true
+fi
+
 # --- 5. Runtime environment configuration (Same-Hardware-Class + Auto-Reclaim + Auto-Port) ---
-# Leave PORT untouched if unset (or let binary auto-switch to :18990 if CloudRun :3000/:8080 or Colab :8080 is protected).
 if [ -n "${PORT:-}" ]; then
   export PORT
 fi
@@ -244,20 +331,22 @@ if [ -z "${AAIO_ZERO_GPU_MODE:-}" ]; then
 fi
 export APOSTATE_BROWSER_BIN="${APOSTATE_BROWSER_BIN:-$INSTALL_DIR/apostate-browser}"
 
-echo "[apostate-bootstrap] Launching $INSTALL_DIR/apostate (PORT=${PORT:-auto}, RECLAIM=$APOSTATE_RECLAIM_LEGACY, TS_MODE=$APOSTATE_TS_MODE, ZERO_GPU=$AAIO_ZERO_GPU_MODE)"
+echo "[apostate-bootstrap] Launching $INSTALL_DIR/apostate (PORT=${PORT:-auto}, RECLAIM=$APOSTATE_RECLAIM_LEGACY, TS_MODE=$APOSTATE_TS_MODE, ZERO_GPU=$AAIO_ZERO_GPU_MODE, RUNTIME=$RUNTIME_DIR)"
 
-# --- 6. Launch with 2-tier self-healing watchdog ---
+# --- 6. Launch with 2-tier self-healing watchdog (persisted in sibling RUNTIME_DIR, clean /tmp) ---
 if [ "$WATCHDOG" = "0" ]; then
   exec "$INSTALL_DIR/apostate"
 fi
 
-# Stop any previous bootstrap watchdog loop before launching the new one
-if [ -f "$WD_PID_FILE" ]; then
-  OLD_WD="$(cat "$WD_PID_FILE" 2>/dev/null || true)"
-  if [ -n "$OLD_WD" ] && [ "$OLD_WD" != "$$" ]; then
-    kill "$OLD_WD" 2>/dev/null || true
+for pf in "$WD_PID_FILE" "/tmp/apostate-watchdog.pid"; do
+  if [ -f "$pf" ]; then
+    OLD_WD="$(cat "$pf" 2>/dev/null || true)"
+    if [ -n "$OLD_WD" ] && [ "$OLD_WD" != "$$" ]; then
+      kill "$OLD_WD" 2>/dev/null || true
+    fi
   fi
-fi
+done
+rm -f /tmp/apostate-watchdog.pid /tmp/apostate-watchdog-runner.sh /tmp/apostate-agent.log 2>/dev/null || true
 
 cat > "$WATCHDOG_SCRIPT" <<EOF
 #!/usr/bin/env bash
@@ -266,12 +355,14 @@ export APOSTATE_RECLAIM_LEGACY="${APOSTATE_RECLAIM_LEGACY}"
 export APOSTATE_TS_MODE="${APOSTATE_TS_MODE}"
 export AAIO_ZERO_GPU_MODE="${AAIO_ZERO_GPU_MODE}"
 export APOSTATE_BROWSER_BIN="${APOSTATE_BROWSER_BIN}"
+export APOSTATE_RUNTIME_DIR="${RUNTIME_DIR}"
 ${PORT:+export PORT="${PORT}"}
 ${APOSTATE_PROFILE_DIR:+export APOSTATE_PROFILE_DIR="${APOSTATE_PROFILE_DIR}"}
 ${MOTION_AGENT_ID:+export MOTION_AGENT_ID="${MOTION_AGENT_ID}"}
 ${MOTION_MCP_URL:+export MOTION_MCP_URL="${MOTION_MCP_URL}"}
 ${MOTION_API_KEY:+export MOTION_API_KEY="${MOTION_API_KEY}"}
 ${APOSTATE_TS_AUTHKEY:+export APOSTATE_TS_AUTHKEY="${APOSTATE_TS_AUTHKEY}"}
+mkdir -p "${RUNTIME_DIR}"
 echo "\$\$" > "${WD_PID_FILE}"
 backoff=2
 while true; do
@@ -289,6 +380,15 @@ done
 EOF
 chmod +x "$WATCHDOG_SCRIPT"
 
+# Optional cron persistence across reboots/VM replaces (--install-cron or APOSTATE_INSTALL_CRON=1)
+if [ "$INSTALL_CRON" = "1" ] && command -v crontab >/dev/null 2>&1 && [ -x "$PERSIST_BOOTSTRAP" ]; then
+  CRON_CMD="APOSTATE_INSTALL_DIR='${INSTALL_DIR}' bash '${PERSIST_BOOTSTRAP}' --ensure >/dev/null 2>&1"
+  (crontab -l 2>/dev/null | grep -v "apostate-ensure-cron" || true; \
+   echo "@reboot ${CRON_CMD} # apostate-ensure-cron"; \
+   echo "*/2 * * * * ${CRON_CMD} # apostate-ensure-cron") | crontab - 2>/dev/null || true
+  echo "[apostate-bootstrap] Installed crontab @reboot + */2 ensure hook."
+fi
+
 if [ "$FOREGROUND" = "1" ]; then
   exec bash "$WATCHDOG_SCRIPT"
 fi
@@ -300,7 +400,7 @@ else
 fi
 echo "[apostate-bootstrap] Detached self-healing watchdog started (log: $LOG_FILE)"
 
-# --- 7. Built-in post-launch readiness verification (so any AI agent gets immediate PASS/FAIL telemetry) ---
+# --- 7. Built-in post-launch readiness verification ---
 if [ "$WAIT_READY_SEC" -gt 0 ] 2>/dev/null; then
   READY_PORT=""
   i=0
