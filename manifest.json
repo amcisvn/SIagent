@@ -1,7 +1,7 @@
 {
   "name": "SIagent",
   "product": "Apostate AI Browser & Agent",
-  "version": "v2026.12.29.4",
+  "version": "v2026.12.29.5",
   "chromium_version": "155.0.8059.31",
   "repository": "https://github.com/amcisvn/SIagent",
   "mirrors": {
@@ -17,8 +17,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.zst",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.zst"
       ],
-      "bytes": 172953378,
-      "sha256": "7a8c273ecb7f5a0ce1a7320368860ee6288a3bb9ae9de779872c50c3b45c2586",
+      "bytes": 172956455,
+      "sha256": "64c232569fd5a1f0199280d0eaf5257ff376abd24e374427a6ea6144058b16ef",
       "when": "Linux x86_64 with zstd installed"
     },
     "linux_x64_gz": {
@@ -28,8 +28,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.gz",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.gz"
       ],
-      "bytes": 197152374,
-      "sha256": "5a79f2f9ce8125cb63b6d5a771a2a040ddac2dfdb9499281fe44465ae8ad32fb",
+      "bytes": 197167806,
+      "sha256": "0f2479453144262c38232a6cb31cf504c4bb810c1cf8e8bfe6c5fef0011313fe",
       "when": "Linux x86_64 minimal / gVisor without zstd"
     },
     "windows_x64_zip": {
@@ -39,8 +39,8 @@
         "https://lab.mc.is/assets/apostate-windows-agent-x64.zip",
         "https://mc.is/assets/apostate-windows-agent-x64.zip"
       ],
-      "bytes": 221580313,
-      "sha256": "1b87993f898c098ed34b1a37f8be01064a440fd1c9bc22e89d8536a556c13ff3",
+      "bytes": 216813714,
+      "sha256": "d002c3a791cfce448fdcb9690e7f61da39ad20417fc820aa1070fa545f58183d",
       "when": "Windows x64 (contains apostate.exe + lean Chromium 155 with AAIO 0178)"
     }
   },
@@ -74,5 +74,14 @@
     "windows": [
       "0178-compositor-screenshot-vnc-cursor"
     ]
+  },
+  "auto_update": {
+    "manifest_urls": [
+      "https://lab.mc.is/assets/apostate-version.json",
+      "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/version.json?download=true",
+      "https://mc.is/assets/apostate-version.json"
+    ],
+    "linux_amd64_sha256": "8516da06803b025efc8fe7da71dcb0ea148dbcd4724c5b53fddadcfe304c2fe4",
+    "windows_amd64_sha256": "ccca04b13a8d6ddde938856d36a2fe70068d43799e8071bb6ddb0574f91e1454"
   }
 }

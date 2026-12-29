@@ -1,0 +1,27 @@
+{
+  "version": "2026.12.29.5",
+  "released_at": "2026-12-29T12:24:58Z",
+  "notes": "Built-in multi-mirror auto-updater (lab.mc.is + HuggingFace), SHA-256 + ELF/PE verification, atomic swap & 120s heartbeat rollback guard, Settings Auto-Update UI",
+  "binaries": {
+    "linux_amd64": {
+      "filename": "apostate-agent-linux-x64",
+      "sha256": "8516da06803b025efc8fe7da71dcb0ea148dbcd4724c5b53fddadcfe304c2fe4",
+      "size": 27005112,
+      "urls": [
+        "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
+        "https://lab.mc.is/assets/apostate-agent-linux-x64",
+        "https://mc.is/assets/apostate-agent-linux-x64"
+      ]
+    },
+    "windows_amd64": {
+      "filename": "apostate-agent-windows-x64.exe",
+      "sha256": "ccca04b13a8d6ddde938856d36a2fe70068d43799e8071bb6ddb0574f91e1454",
+      "size": 24960512,
+      "urls": [
+        "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
+        "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
+        "https://mc.is/assets/apostate-agent-windows-x64.exe"
+      ]
+    }
+  }
+}
