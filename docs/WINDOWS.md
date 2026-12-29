@@ -1,7 +1,7 @@
 # Hướng Dẫn Triển Khai Apostate Agent Trên Windows x64 (`SIagent`)
 
 Gói `apostate-windows-agent-x64.zip` (211,3 MB) chứa đầy đủ:
-- `apostate.exe` (`v2026.12.29.5`, Go agent dùng chung 100% logic với bản Linux + hotkey Win32).
+- `apostate.exe` (`v2026.12.29.6`, Go agent dùng chung 100% logic với bản Linux + hotkey Win32).
 - Trình duyệt **Apostate Chromium `155.0.8059.31` Windows x64** bản gọn kèm patch parity `0178-compositor-screenshot-vnc-cursor`.
 
 ---

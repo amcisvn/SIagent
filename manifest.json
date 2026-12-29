@@ -1,7 +1,7 @@
 {
   "name": "SIagent",
   "product": "Apostate AI Browser & Agent",
-  "version": "v2026.12.29.5",
+  "version": "v2026.12.29.6",
   "chromium_version": "155.0.8059.31",
   "repository": "https://github.com/amcisvn/SIagent",
   "mirrors": {
@@ -17,8 +17,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.zst",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.zst"
       ],
-      "bytes": 172956455,
-      "sha256": "64c232569fd5a1f0199280d0eaf5257ff376abd24e374427a6ea6144058b16ef",
+      "bytes": 172957229,
+      "sha256": "d80011ca5f978c3a5aa34e57e822e4e2c4333934510d54b53602333c27be72d8",
       "when": "Linux x86_64 with zstd installed"
     },
     "linux_x64_gz": {
@@ -28,8 +28,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.gz",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.gz"
       ],
-      "bytes": 197167806,
-      "sha256": "0f2479453144262c38232a6cb31cf504c4bb810c1cf8e8bfe6c5fef0011313fe",
+      "bytes": 197174882,
+      "sha256": "693a0eae070781a145f07ee2d9f0311b8d62d8ba692d522af27f4c891061f0b7",
       "when": "Linux x86_64 minimal / gVisor without zstd"
     },
     "windows_x64_zip": {
@@ -39,8 +39,8 @@
         "https://lab.mc.is/assets/apostate-windows-agent-x64.zip",
         "https://mc.is/assets/apostate-windows-agent-x64.zip"
       ],
-      "bytes": 216813714,
-      "sha256": "d002c3a791cfce448fdcb9690e7f61da39ad20417fc820aa1070fa545f58183d",
+      "bytes": 226521455,
+      "sha256": "a9f4067f7c3103adbf54eb38f9bd2fc3eff3469287c20c23c25bcfa753fb3a1a",
       "when": "Windows x64 (contains apostate.exe + lean Chromium 155 with AAIO 0178)"
     }
   },
@@ -81,7 +81,7 @@
       "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/version.json?download=true",
       "https://mc.is/assets/apostate-version.json"
     ],
-    "linux_amd64_sha256": "8516da06803b025efc8fe7da71dcb0ea148dbcd4724c5b53fddadcfe304c2fe4",
-    "windows_amd64_sha256": "ccca04b13a8d6ddde938856d36a2fe70068d43799e8071bb6ddb0574f91e1454"
+    "linux_amd64_sha256": "b59b5e197a53d79d2a182621d52fba809aca276c74f4067cb06cfde8570e3f62",
+    "windows_amd64_sha256": "99a851a81b72e88278b94fd8df434723ea22655e052b5432fa3f2d0db96a4a91"
   }
 }

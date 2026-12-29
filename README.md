@@ -1,6 +1,6 @@
 # SIagent — Apostate AI Browser & Agent Auto-Deploy (Linux & Windows)
 
-Kho Git triển khai tự động **Apostate Agent (`v2026.12.29.5`, Chromium `155.0.8059.31` + AAIO `0177`/`0178`)** trên cả **Linux x86_64** và **Windows x64**.
+Kho Git triển khai tự động **Apostate Agent (`v2026.12.29.6`, Chromium `155.0.8059.31` + AAIO `0177`/`0178`)** trên cả **Linux x86_64** và **Windows x64**.
 
 Bất kỳ AI Agent nào (Codex, Muse AI, Claude, Antigravity, Gemini CLI) hoặc người vận hành chỉ cần đọc file `README.md` / `AGENTS.md` này, tải kho `SIagent` về và chạy đúng 1 lệnh theo hệ điều hành là tự động:
 1. Tải gói binary chuẩn từ **HuggingFace**, và **tự động chuyển sang mirror dự phòng `https://lab.mc.is/assets/...` (và `https://mc.is/assets/...`)** nếu máy bị chặn `huggingface.co` (như máy Codex).
@@ -109,7 +109,7 @@ Script tự thử mirror theo thứ tự: **HuggingFace -> `https://lab.mc.is/as
 
 ## 4. Cơ Chế Tự Động Cập Nhật (Built-in Auto-Update)
 
-Từ bản `v2026.12.29.5`, binary `apostate` tích hợp sẵn **Auto-Updater đa mirror** cho cả **Linux** và **Windows**:
+Từ bản `v2026.12.29.6`, binary `apostate` tích hợp sẵn **Auto-Updater đa mirror** cho cả **Linux** và **Windows**:
 - Tự động kiểm tra manifest mỗi **15 phút** (lần đầu sau 90s; cấu hình `APOSTATE_UPDATE_INTERVAL_SEC`, tắt bằng `APOSTATE_AUTO_UPDATE=0`).
 - Manifest ưu tiên `https://lab.mc.is/assets/apostate-version.json` -> HuggingFace `.../apostate/version.json` -> `https://mc.is/assets/apostate-version.json`.
 - Chỉ tải riêng file Go binary nhẹ (~26 MB Linux / ~24 MB Windows, không tải lại gói Chromium ~190 MB), kiểm chứng **SHA-256** + header **ELF/PE**, ghi đè nguyên tử, sao lưu `.prev` kèm cơ chế **tự rollback sau 120s** nếu bản mới không gửi heartbeat khỏe về MCP.
