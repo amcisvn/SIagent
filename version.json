@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.16",
-  "released_at": "2026-12-29T14:07:11Z",
-  "notes": "5x faster zero-decode JPEG /frame.jpg, smooth hover/cursor/drag/scroll, right-click menu, reliable tab close (x), fixed stuck window titlebar drag + 5-edge window resize handles, fixed MCP proxy sync",
+  "version": "2026.12.29.17",
+  "released_at": "2026-12-29T14:46:19Z",
+  "notes": "Optional on-demand Linux X11 App Display mode (Xvfb + Openbox + xdotool + ffmpeg MJPEG WebSocket stream, OFF by default, auto-downloads root/non-root when user switches mode, returns 100% RAM on disable) + optional on-demand Ubuntu Desktop font pack installer",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "9b3b2d493f6b826c1f06e3d64e72f90e45e0108029784d677a39933e5b9f5e61",
-      "size": 27345080,
+      "sha256": "4bf47495fb8acd8b45096c2c4b48c68e2caac30373c9471d8d5c75c07a453b82",
+      "size": 27525304,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "79f3b17576c8a409676439d88149985b96c33e5f542ecb6717d66492755ff678",
-      "size": 25317888,
+      "sha256": "7dac6f28c06ccb8f1f4661632ac58d7daa6e3ea17b65f2fb313261214cab60a7",
+      "size": 25423872,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
