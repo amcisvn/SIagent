@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.21",
-  "released_at": "2026-12-29T15:30:19Z",
-  "notes": "Server-push force_update over Desktop Relay WebSocket + MCP heartbeat + CORS /api/updater/check + 3-minute auto-update poll + Force Update All button in Muse Admin Desktop Grid",
+  "version": "2026.12.29.22",
+  "released_at": "2026-12-29T16:13:24Z",
+  "notes": "40-80x smaller RFB Zlib compression for lag-free Desktop Relay, native Apostate Desktop over MCP HTTP tunnel (/api/v1/muse-admin/desktop?agent_id=...), Muse QEMU balloon low-RAM OOM fix, and Desktop Grid stale Relay ghost filter",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "0bbaa77eb082d048f19a4986f9a996c93e2520a645df8292dbc78f7f1b97a231",
-      "size": 27582648,
+      "sha256": "9ef175453bdb7ccbe25e0662c4a014233e40a12a1c4f067ec16b3dceebd7671d",
+      "size": 27590840,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "909337f977fbf8d45396e5f90f6fa0ecb7ad48b30d9ca32e275a687f384137d2",
-      "size": 25476608,
+      "sha256": "deeabcae90b02cba3077c7a8d8f8c477df3e2455b5216a2ea88837ebe74cb2ff",
+      "size": 25483776,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
