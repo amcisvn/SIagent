@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.27",
-  "released_at": "2026-12-29T17:39:26Z",
+  "version": "2026.12.29.28",
+  "released_at": "2026-12-29T17:47:58Z",
   "notes": "Fix MCP take EOF on primary & tailscale_mesh (Connection: close + clean failover session + EOF auto-retry) and auto-start userspace tsnet on outbound-only host Tailscale VMs (Muse) so VM gets its own reachable 100.x.x.x IP for direct /desktop",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "7cff294745fe77e602377a43123144095493da1fd8405ac59445a54059838b78",
-      "size": 27639992,
+      "sha256": "6f867885365438287a959215c0bf7c8d724a12e22ce8c884df0d01ad9f412125",
+      "size": 27648184,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "07c5917a220e82bf7a85d213f26c5c41569ff4b588784e35a55b7c67ae083667",
-      "size": 25512448,
+      "sha256": "290e9a9e35cc99814f5cb60ea8cc5f2334c2256cf94f061d8f4845283b9b1beb",
+      "size": 25520128,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
