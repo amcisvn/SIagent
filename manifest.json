@@ -1,7 +1,7 @@
 {
   "name": "SIagent",
   "product": "Apostate AI Browser & Agent",
-  "version": "v2026.12.29.6",
+  "version": "v2026.12.29.7",
   "chromium_version": "155.0.8059.31",
   "repository": "https://github.com/amcisvn/SIagent",
   "mirrors": {
@@ -17,8 +17,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.zst",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.zst"
       ],
-      "bytes": 172957229,
-      "sha256": "d80011ca5f978c3a5aa34e57e822e4e2c4333934510d54b53602333c27be72d8",
+      "bytes": 172959357,
+      "sha256": "5520071d21cbbed523b6f793833aa7f2faeb9bc56cf1ff1082d73df1277f7d6d",
       "when": "Linux x86_64 with zstd installed"
     },
     "linux_x64_gz": {
@@ -28,8 +28,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.gz",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.gz"
       ],
-      "bytes": 197174882,
-      "sha256": "693a0eae070781a145f07ee2d9f0311b8d62d8ba692d522af27f4c891061f0b7",
+      "bytes": 197184532,
+      "sha256": "8a9a654d003c862ef769d579f2dfd15d74bc53d3b5010bca62dac56a1dff8751",
       "when": "Linux x86_64 minimal / gVisor without zstd"
     },
     "windows_x64_zip": {
@@ -81,7 +81,7 @@
       "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/version.json?download=true",
       "https://mc.is/assets/apostate-version.json"
     ],
-    "linux_amd64_sha256": "b59b5e197a53d79d2a182621d52fba809aca276c74f4067cb06cfde8570e3f62",
-    "windows_amd64_sha256": "99a851a81b72e88278b94fd8df434723ea22655e052b5432fa3f2d0db96a4a91"
+    "linux_amd64_sha256": "8f9ad443f0d5903864abf65fe311fd57812c88e1761f3aeb8086cff13eee35d4",
+    "windows_amd64_sha256": "36499fec45bc63a647a2d2fb08305e3a88709a4bb8e48fd34f17891388c24b62"
   }
 }
