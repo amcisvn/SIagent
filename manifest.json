@@ -1,7 +1,7 @@
 {
   "name": "SIagent",
   "product": "Apostate AI Browser & Agent",
-  "version": "v2026.12.29.3",
+  "version": "v2026.12.29.4",
   "chromium_version": "155.0.8059.31",
   "repository": "https://github.com/amcisvn/SIagent",
   "mirrors": {
@@ -17,8 +17,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.zst",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.zst"
       ],
-      "bytes": 190851553,
-      "sha256": "100f77eb0418e7ecd8803924160c987e4ec71a8bd31938752e5754bb934ab856",
+      "bytes": 172953378,
+      "sha256": "7a8c273ecb7f5a0ce1a7320368860ee6288a3bb9ae9de779872c50c3b45c2586",
       "when": "Linux x86_64 with zstd installed"
     },
     "linux_x64_gz": {
@@ -28,8 +28,8 @@
         "https://lab.mc.is/assets/apostate-linux-agent-x64.tar.gz",
         "https://mc.is/assets/apostate-linux-agent-x64.tar.gz"
       ],
-      "bytes": 197139853,
-      "sha256": "ff9224919a1741417fe7ca08b1c665354a3acd423b630db06e7c0e697c1183a2",
+      "bytes": 197152374,
+      "sha256": "5a79f2f9ce8125cb63b6d5a771a2a040ddac2dfdb9499281fe44465ae8ad32fb",
       "when": "Linux x86_64 minimal / gVisor without zstd"
     },
     "windows_x64_zip": {
@@ -39,8 +39,8 @@
         "https://lab.mc.is/assets/apostate-windows-agent-x64.zip",
         "https://mc.is/assets/apostate-windows-agent-x64.zip"
       ],
-      "bytes": 221571585,
-      "sha256": "fb41ce28a665d6ca74e2bc539d9f00f35068c1af1ec96cf928c622c44a49fce2",
+      "bytes": 221580313,
+      "sha256": "1b87993f898c098ed34b1a37f8be01064a440fd1c9bc22e89d8536a556c13ff3",
       "when": "Windows x64 (contains apostate.exe + lean Chromium 155 with AAIO 0178)"
     }
   },
@@ -54,7 +54,10 @@
     "verify": "scripts/verify.py"
   },
   "ports": {
-    "linux_default_http": [8080, 18990],
+    "linux_default_http": [
+      8080,
+      18990
+    ],
     "linux_vnc_rfb": 5901,
     "linux_novnc": 6080,
     "linux_socks5": 1085,

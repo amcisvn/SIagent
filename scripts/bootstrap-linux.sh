@@ -266,7 +266,39 @@ if [ ! -x "$INSTALL_DIR/apostate" ]; then
   trap cleanup_stage EXIT
 
   DL_OK=0
+  STAGE_FSTYPE="$(df -PT "$STAGE_BASE" 2>/dev/null | awk 'NR==2 {print $2}' || echo "")"
+  STAGE_AVAIL_KB="$(df -Pk "$STAGE_BASE" 2>/dev/null | awk 'NR==2 {print $4}' || echo 0)"
+  USE_STREAM="0"
+  if command -v curl >/dev/null 2>&1 && { [ "$STAGE_FSTYPE" = "tmpfs" ] || [ "${STAGE_AVAIL_KB:-0}" -lt 3145728 ] 2>/dev/null; }; then
+    USE_STREAM="1"
+  fi
+
   for u in "${CANDIDATE_URLS[@]}"; do
+    rm -rf "$STAGE_DIR" && mkdir -p "$STAGE_DIR"
+    if [ "$USE_STREAM" = "1" ]; then
+      echo "[apostate-bootstrap] Streaming extract $u directly into $STAGE_DIR (fs=${STAGE_FSTYPE:-unknown}, saves 190MB RAM) ..."
+      case "$u" in
+        *.tar.gz|*.tgz)
+          if curl -fsSL --retry 2 --connect-timeout 8 --max-time 240 "$u" 2>/dev/null | tar -xz -C "$STAGE_DIR" 2>/dev/null; then
+            if [ -x "$STAGE_DIR/apostate-linux-agent-x64/apostate" ] || [ -x "$STAGE_DIR/apostate" ]; then
+              DL_OK=1
+              break
+            fi
+          fi
+          ;;
+        *)
+          if command -v zstd >/dev/null 2>&1 && curl -fsSL --retry 2 --connect-timeout 8 --max-time 240 "$u" 2>/dev/null | zstd -dc 2>/dev/null | tar -x -C "$STAGE_DIR" 2>/dev/null; then
+            if [ -x "$STAGE_DIR/apostate-linux-agent-x64/apostate" ] || [ -x "$STAGE_DIR/apostate" ]; then
+              DL_OK=1
+              break
+            fi
+          fi
+          ;;
+      esac
+      echo "[apostate-bootstrap] Stream mirror failed or blocked: $u — trying next mirror..." >&2
+      continue
+    fi
+
     case "$u" in
       *.tar.gz|*.tgz) TMP_ARC="${STAGE_BASE}/.apostate-bundle.$$.tar.gz" ;;
       *)              TMP_ARC="${STAGE_BASE}/.apostate-bundle.$$.tar.zst" ;;
@@ -276,6 +308,19 @@ if [ ! -x "$INSTALL_DIR/apostate" ]; then
       arc_sz="$(wc -c < "$TMP_ARC" 2>/dev/null | tr -d ' ' || echo 0)"
       if [ "${arc_sz:-0}" -gt 10000000 ]; then
         echo "[apostate-bootstrap] Downloaded ${arc_sz} bytes from $u"
+        case "$TMP_ARC" in
+          *.tar.gz|*.tgz)
+            tar -xzf "$TMP_ARC" -C "$STAGE_DIR"
+            ;;
+          *)
+            if command -v zstd >/dev/null 2>&1; then
+              tar --use-compress-program=zstd -xf "$TMP_ARC" -C "$STAGE_DIR"
+            else
+              tar -xf "$TMP_ARC" -C "$STAGE_DIR"
+            fi
+            ;;
+        esac
+        rm -f "$TMP_ARC"
         DL_OK=1
         break
       fi
@@ -288,22 +333,6 @@ if [ ! -x "$INSTALL_DIR/apostate" ]; then
     echo "[apostate-bootstrap] ERROR: all download mirrors failed (checked HF, lab.mc.is, mc.is)." >&2
     exit 1
   fi
-
-  rm -rf "$STAGE_DIR"
-  mkdir -p "$STAGE_DIR"
-  case "$TMP_ARC" in
-    *.tar.gz|*.tgz)
-      tar -xzf "$TMP_ARC" -C "$STAGE_DIR"
-      ;;
-    *)
-      if command -v zstd >/dev/null 2>&1; then
-        tar --use-compress-program=zstd -xf "$TMP_ARC" -C "$STAGE_DIR"
-      else
-        tar -xf "$TMP_ARC" -C "$STAGE_DIR"
-      fi
-      ;;
-  esac
-  rm -f "$TMP_ARC"
 
   if [ -d "$STAGE_DIR/apostate-linux-agent-x64" ]; then
     rm -rf "$INSTALL_DIR"
