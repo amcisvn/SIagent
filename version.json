@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.20",
-  "released_at": "2026-12-29T15:00:15Z",
-  "notes": "Android Small & Large mobile fingerprints (Galaxy S24, Pixel 8, Redmi Note 13, S24 Ultra, Z Fold6, Tab S9), multi-window mobile tabs with lock-resize checkbox, Multi-Tab Grid View + auto-tile, and fixed non-root userspace Xvfb for optional on-demand Linux X11 mode + optional Ubuntu font pack",
+  "version": "2026.12.29.21",
+  "released_at": "2026-12-29T15:30:19Z",
+  "notes": "Server-push force_update over Desktop Relay WebSocket + MCP heartbeat + CORS /api/updater/check + 3-minute auto-update poll + Force Update All button in Muse Admin Desktop Grid",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "7a1b7b982252a9362a40dc90bfff827e9c8fff7812ab42e326d4d54352f9f2bd",
-      "size": 27574456,
+      "sha256": "0bbaa77eb082d048f19a4986f9a996c93e2520a645df8292dbc78f7f1b97a231",
+      "size": 27582648,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "da052813cec20004e2fe3c249a3850a6a364b37fff9e35ddb36f842074069abd",
-      "size": 25470464,
+      "sha256": "909337f977fbf8d45396e5f90f6fa0ecb7ad48b30d9ca32e275a687f384137d2",
+      "size": 25476608,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
