@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.29.19",
-  "released_at": "2026-12-29T14:56:50Z",
+  "version": "2026.12.29.20",
+  "released_at": "2026-12-29T15:00:15Z",
   "notes": "Android Small & Large mobile fingerprints (Galaxy S24, Pixel 8, Redmi Note 13, S24 Ultra, Z Fold6, Tab S9), multi-window mobile tabs with lock-resize checkbox, Multi-Tab Grid View + auto-tile, and fixed non-root userspace Xvfb for optional on-demand Linux X11 mode + optional Ubuntu font pack",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "ff6478d61e8b7da4202f6b4e0e4be19c6d7c0c7e8e5ebd272a73408030f1dafc",
+      "sha256": "7a1b7b982252a9362a40dc90bfff827e9c8fff7812ab42e326d4d54352f9f2bd",
       "size": 27574456,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "15f5795f060f0c4fe3d1dbb638a30216107a2d8ef35dc064a90ba121bd2b8e23",
-      "size": 25469952,
+      "sha256": "da052813cec20004e2fe3c249a3850a6a364b37fff9e35ddb36f842074069abd",
+      "size": 25470464,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
