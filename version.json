@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.29.62",
-  "released_at": "2026-12-30T20:31:23Z",
+  "version": "2026.12.29.63",
+  "released_at": "2026-12-30T20:39:06Z",
   "notes": "Routine maintenance release: remote desktop transport stability, font rendering, and session health reporting.",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "d33bbe081cc74b5636b87fa1777912266e358e6b7f4cacd9cf2968c6962fc0df",
-      "size": 28369080,
+      "sha256": "ec15427ce560b4e1190342433826622fe8e6ec5945dc1ffff2096521d9d20df6",
+      "size": 28373176,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
         "https://lab.mc.is/assets/apostate-agent-linux-x64",
@@ -15,7 +15,7 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "a17b55c8529156076d498cbf1adf9f3eb01c3cb65a6978485bb6dee706d0e927",
+      "sha256": "ac90adbf36ddcf81b7f0bc464788c4cea29fe4a056901a33e47cc584e03838a2",
       "size": 26057728,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
