@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.29.33",
-  "released_at": "2026-12-30T05:41:44Z",
+  "version": "2026.12.29.34",
+  "released_at": "2026-12-30T05:50:43Z",
   "notes": "Fix Pixelscan Timezone spoofed (locale.timezone schema + dedupe TZ env + HTTPS-first IPv6/IPv4 egress geo-TZ + background self-heal + per-tab exit-IP TZ) and Masking detected (remove 16-font Linux allowlist cap + auto-provision compact 18-font Ubuntu Desktop pack + add input pointer/hover & memory.total_bytes)",
   "binaries": {
     "linux_amd64": {
       "filename": "apostate-agent-linux-x64",
-      "sha256": "e493c4cbe942e089a66e1424af4ad549c7127b4d3538a23b91db6b8f44819427",
+      "sha256": "11663561a2ef619c44768b5774e964ceedd9101684cf8d89562b390f69d08f25",
       "size": 27824312,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-linux-x64?download=true",
@@ -15,8 +15,8 @@
     },
     "windows_amd64": {
       "filename": "apostate-agent-windows-x64.exe",
-      "sha256": "7f68e838fb2df87dae243f91a2b3743a069fe63f200515b0e2e0420fc0fad16d",
-      "size": 25645056,
+      "sha256": "868c99382951e9df6686643b1310713ce90367d89f4d1dfb7fe5aa55a53f934e",
+      "size": 25646080,
       "urls": [
         "https://huggingface.co/datasets/mmocenter123/desktop-relay-binaries/resolve/main/apostate/apostate-agent-windows-x64.exe?download=true",
         "https://lab.mc.is/assets/apostate-agent-windows-x64.exe",
